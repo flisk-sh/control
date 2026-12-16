@@ -1,0 +1,238 @@
+// The menu-bar app: hold the key, talk, let go, and the loop runs.
+import SwiftUI
+import AppKit
+import TalkCore
+import TalkMac
+
+@MainActor final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
+  private let prefs = Prefs.shared
+  private let hud = Hud()
+  private let speaker = Speaker()
+  private var hotKey: HotKey?
+  private var listener: Listener?
+  private var running: Task<Void, Never>?
+  private var item: NSStatusItem!
+  private let statusLine = NSMenuItem(title: "Ready", action: nil, keyEquivalent: "")
+  private let dryItem = NSMenuItem(title: "Dry run", action: #selector(toggleDry), keyEquivalent: "")
+  private var windows: [String: NSWindow] = [:]
+  private var retry: Timer?
+  private var generation = 0          // each request gets one; events from an older one are dropped
+  private var lastSaid = ""
+  private var pressedAt = Date.distantPast
+
+  func applicationDidFinishLaunching(_ n: Notification) {
+    NSApp.setActivationPolicy(.accessory)
+    buildMenu()
+    if !prefs.firstRunDone { open("first", "Welcome to Flisk Control") { FirstRunView(prefs: self.prefs) { self.close("first") } } }
+    startHotKey()
+    // For scripts/e2e.sh: --target-pid N --request "words" runs one request against the test app, with every question asked.
+    if let words = argument("--request"), testPID != nil { start(words) }
+  }
+
+  private func argument(_ flag: String) -> String? {
+    let a = CommandLine.arguments
+    return a.firstIndex(of: flag).flatMap { $0 + 1 < a.count ? a[$0 + 1] : nil }
+  }
+  private var testPID: pid_t? { argument("--target-pid").flatMap { pid_t($0) } }
+
+  // MARK: Hold to talk
+
+  /// Needs Accessibility. Until it is allowed, try again every two seconds so the key starts working without a restart.
+  private func startHotKey() {
+    let key = HotKey(onDown: { [weak self] in self?.down() }, onUp: { [weak self] in self?.up() }, onStop: { [weak self] in self?.stopAll() })
+    if key.start() {
+      hotKey = key; retry?.invalidate(); retry = nil; status("Ready")
+    } else {
+      status("Allow Accessibility to start")
+      if retry == nil { retry = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in Task { @MainActor in self?.startHotKey() } } }
+    }
+  }
+
+  private func down() {
+    stopRunning()                                   // a new request stops the one in progress
+    pressedAt = Date()
+    Task.detached { _ = try? await AXScreenReader().read() }    // Electron apps need a second or two to list their controls
+    let l = Listener(locale: prefs.locale)
+    do {
+      try l.start { [weak self] words in self?.hud.show(.listening(words)) }
+      listener = l
+      hud.show(.listening(""))
+      status("Listening")
+    } catch {
+      fail(error.localizedDescription)
+    }
+  }
+
+  private func up() {
+    if Date().timeIntervalSince(pressedAt) < 0.35 { typeRequest(); return }   // a tap, not a hold
+    guard let l = listener else { return }
+    listener = nil
+    hud.show(.thinking)
+    status("Working")
+    let mine = generation
+    running = Task { [weak self] in
+      defer { Task { @MainActor in if self?.generation == mine { self?.status("Ready") } } }
+      do {
+        let heard = try await l.stop().trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !Task.isCancelled, let self else { return }
+        if heard.isEmpty { self.hud.show(.error("I did not hear anything.", "Hold the keys, speak, then let go.")); self.status("Ready"); return }
+        await self.run(heard, generation: mine)
+      } catch {
+        if !Task.isCancelled && self?.generation == mine { self?.fail(error.localizedDescription) }
+      }
+    }
+  }
+
+  /// The box for typing instead of talking.
+  @objc private func typeRequest() {
+    stopRunning()
+    hud.askText { [weak self] words in self?.start(words) }
+  }
+
+  private func start(_ words: String) {
+    hud.show(.thinking)
+    status("Working")
+    let mine = generation
+    running = Task { [weak self] in
+      await self?.run(words, generation: mine)
+      if self?.generation == mine { self?.status("Ready") }
+    }
+  }
+
+  private func run(_ heard: String, generation mine: Int) async {
+    lastSaid = ""
+    let dry = prefs.dryRun
+    let ax = AXScreenReader(targetPID: testPID)
+    let reader = RecordingReader(ax)
+    let hud = self.hud
+    let loop = TalkLoop(
+      reader: reader, runner: MacActionRunner(reader: ax), brain: ChosenBrain(config: prefs.config()), dryRun: dry,
+      confirm: { q in await hud.confirm(q) },
+      onEvent: { [weak self] e in
+        // Events come from the loop's task; hop to the main thread in order.
+        // The place is looked up now, while the ids still belong to the latest read.
+        var spot: CGRect?
+        switch e {
+        case .asking(let a), .acting(let a): spot = reader.last.flatMap { s in place(of: a).flatMap { ax.frame(of: $0.id, in: s) } }
+        default: break
+        }
+        DispatchQueue.main.async { MainActor.assumeIsolated {
+          if self?.generation == mine { self?.event(e, dry: dry, screen: reader.last, spot: spot) }
+        } }
+      })
+    await loop.handle(heard)
+  }
+
+  private func event(_ e: TalkEvent, dry: Bool, screen: Screen?, spot: CGRect?) {
+    defer { if let spot { hud.companion.fly(to: spot) } }
+    switch e {
+    case .asking: break                                        // confirm() shows the question
+    case .thinking: hud.show(.thinking)
+    case .acting(let a): if let t = describe(a, screen: screen, dryRun: dry) { hud.show(.doing(t)) }
+    case .said(let t), .finished(let t):
+      hud.show(.answer(t))
+      if t != lastSaid, prefs.speak { speaker.speak(t) }   // the same answer comes twice: say it once
+      lastSaid = t
+    case .failed(let m): hud.show(.error(m, nextStep(for: m)))
+    case .stopped: hud.show(.answer("Stopped."))
+    }
+  }
+
+  private func fail(_ message: String) {
+    hud.show(.error(message, nextStep(for: message)))
+    status("Ready")
+  }
+
+  private func stopRunning() {
+    generation += 1
+    running?.cancel(); running = nil
+    listener?.cancel(); listener = nil
+    speaker.stop()
+    hud.answer(false)
+  }
+
+  /// Esc twice: stop the work, the voice and any question.
+  private func stopAll() {
+    stopRunning()
+    hud.show(.answer("Stopped."))
+    status("Ready")
+  }
+
+  // MARK: Menu
+
+  private func buildMenu() {
+    item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+    item.button?.image = menuBarImage()
+    item.button?.setAccessibilityLabel("Flisk Control")
+    let m = NSMenu()
+    m.delegate = self
+    statusLine.isEnabled = false
+    m.addItem(statusLine)
+    let hint = NSMenuItem(title: Words.hotkey, action: nil, keyEquivalent: "")
+    hint.isEnabled = false
+    m.addItem(hint)
+    m.addItem(link("Type a request...", #selector(typeRequest), ""))
+    m.addItem(link("Stop", #selector(stopFromMenu), ""))
+    m.addItem(.separator())
+    dryItem.target = self
+    m.addItem(dryItem)
+    m.addItem(link("Settings...", #selector(openSettings), ","))
+    m.addItem(link("What leaves this Mac", #selector(showPrivacy), ""))
+    m.addItem(.separator())
+    m.addItem(link("Quit Flisk Control", #selector(quit), "q"))
+    item.menu = m
+  }
+
+  private func link(_ title: String, _ sel: Selector, _ key: String) -> NSMenuItem {
+    let i = NSMenuItem(title: title, action: sel, keyEquivalent: key)
+    i.target = self
+    return i
+  }
+
+  private func status(_ s: String) { statusLine.title = s }
+
+  func menuNeedsUpdate(_ menu: NSMenu) { dryItem.state = prefs.dryRun ? .on : .off }
+
+  @objc private func stopFromMenu() { stopAll() }
+  @objc private func toggleDry() { prefs.dryRun.toggle() }
+  @objc private func quit() { stopRunning(); NSApp.terminate(nil) }
+  @objc private func openSettings() { open("settings", "Flisk Control Settings") { SettingsView(prefs: self.prefs) } }
+  @objc private func showPrivacy() {
+    NSApp.activate(ignoringOtherApps: true)
+    let a = NSAlert()
+    a.messageText = "What leaves this Mac"
+    a.informativeText = Words.leaves + "\n\n" + Words.stays
+    a.addButton(withTitle: "OK")
+    a.runModal()
+  }
+
+  // MARK: Windows
+
+  private func open<V: View>(_ id: String, _ title: String, _ content: () -> V) {
+    NSApp.activate(ignoringOtherApps: true)
+    if let w = windows[id] { w.makeKeyAndOrderFront(nil); return }
+    let w = NSWindow(contentViewController: NSHostingController(rootView: content()))
+    w.title = title
+    w.styleMask = [.titled, .closable]
+    w.titlebarAppearsTransparent = true
+    w.titleVisibility = .hidden
+    w.appearance = NSAppearance(named: .aqua)
+    w.backgroundColor = NSColor(Theme.bg)
+    w.isReleasedWhenClosed = false
+    w.center()
+    windows[id] = w
+    w.makeKeyAndOrderFront(nil)
+  }
+
+  private func close(_ id: String) { windows[id]?.close() }
+}
+
+/// Which control an action is about: nothing for actions with no place, id nil for the focused one.
+private func place(of a: Action) -> (id: Int?, Void)? {
+  switch a {
+  case .click(let id): return (id, ())
+  case .type(_, let into): return (into, ())
+  case .press, .scroll: return (nil, ())
+  default: return nil
+  }
+}

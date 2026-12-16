@@ -1,0 +1,12 @@
+# Flisk Control
+
+> A free, open-source Mac app. Hold a key, say what you want, and it clicks and types for you.
+
+Flisk Control runs on macOS 14 or later. It turns speech into text on the Mac and reads the names of the buttons and fields in the front window through Accessibility. It never sends audio or a picture of the screen. Simple commands need no AI. Bigger requests go to the AI you choose: the free Flisk AI, Claude with your own key, or a local Ollama model.
+
+There is no download yet: the first release is being tested. Build it from source.
+
+## Key pages
+
+- [Home](https://control.flisk.si/): overview and an illustrated demo
+- [Source and issues](https://github.com/flisk-sh/control)
