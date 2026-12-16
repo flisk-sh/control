@@ -4,7 +4,8 @@
   const demo = $('demo'), bolt = $('pointer'), log = $('log'), ask = $('ask');
   const el = (name) => demo.querySelector(`[data-el="${name}"]`);
   let run = 0; // a new phrase stops the one before it
-  const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+  let still = false; // true: go straight to the result instead of playing each step
+  const wait = (ms) => new Promise((ok) => setTimeout(ok, still ? 0 : ms));
   const state = (text) => { $('state').textContent = text; };
   const step = (text) => { const li = document.createElement('li'); li.textContent = text; log.append(li); };
   const unmark = () => demo.querySelectorAll('.hit').forEach((e) => e.classList.remove('hit'));
@@ -54,15 +55,26 @@
       if (live()) { state('Stopped'); step('You pressed Esc twice. Nothing was sent.'); unmark(); }
     },
   };
-  document.querySelectorAll('[data-say]').forEach((b) => b.addEventListener('click', () => {
+  const buttons = document.querySelectorAll('[data-say]');
+  const play = (b) => {
     const mine = ++run;
+    buttons.forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
     ask.hidden = true;
     log.textContent = '';
     el('text').textContent = '';
     unmark();
     $('heard').textContent = b.textContent;
     scripts[b.dataset.say](() => mine === run);
-  }));
+  };
+  buttons.forEach((b) => b.addEventListener('click', () => { still = false; log.setAttribute('aria-live', 'polite'); play(b); }));
+  // Plays once by itself when it comes into view, unless the visitor already started it.
+  const seen = new IntersectionObserver((e) => {
+    if (!e.some((x) => x.isIntersecting)) return;
+    seen.disconnect();
+    still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!run) play(buttons[0]);
+  }, { threshold: 0.4 });
+  seen.observe(demo);
   ask.addEventListener('click', (e) => {
     const answer = e.target.dataset.answer;
     if (!answer) return;
