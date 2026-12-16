@@ -7,9 +7,9 @@ enum Mood {
   var color: Color {
     switch self {
     case .listening: return Theme.green
-    case .thinking: return Color(hex: 0x8FB0FF)
+    case .thinking: return Color(hex: 0x4A7DF0)
     case .acting: return Theme.ink
-    case .asking: return Color(hex: 0xF5B942)
+    case .asking: return Color(hex: 0xF0A020)
     }
   }
 }
@@ -63,7 +63,7 @@ private struct CompanionView: View {
   @ObservedObject var companion: Companion
   var body: some View {
     ZStack {
-      Circle().fill(Theme.bg)
+      Circle().fill(Theme.surface)
       Circle().stroke(companion.mood.color, lineWidth: 3)
       BoltMark(size: 28)
     }

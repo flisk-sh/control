@@ -214,8 +214,10 @@ import TalkMac
     let w = NSWindow(contentViewController: NSHostingController(rootView: content()))
     w.title = title
     w.styleMask = [.titled, .closable]
-    w.appearance = NSAppearance(named: .darkAqua)
-    w.backgroundColor = NSColor(red: 9 / 255, green: 10 / 255, blue: 11 / 255, alpha: 1)
+    w.titlebarAppearsTransparent = true
+    w.titleVisibility = .hidden
+    w.appearance = NSAppearance(named: .aqua)
+    w.backgroundColor = NSColor(Theme.bg)
     w.isReleasedWhenClosed = false
     w.center()
     windows[id] = w

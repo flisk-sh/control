@@ -1,4 +1,4 @@
-// The Flisk "Corporate" look: charcoal, hairlines, 4 px corners, white primary buttons.
+// The look: light mint and white, deep green ink, rounded type and round buttons. Same colours as control.flisk.si.
 import SwiftUI
 import AppKit
 
@@ -9,24 +9,20 @@ extension Color {
 }
 
 enum Theme {
-  static let bg = Color(hex: 0x090A0B)
-  static let surface = Color(hex: 0x111113)
-  static let raised = Color(hex: 0x151619)
-  static let ink = Color(hex: 0xECEDEE)
-  static let muted = Color.white.opacity(0.55)
-  static let hairline = Color.white.opacity(0.09)
-  static let accent = Color(hex: 0x4E7BBC)
-  static let accentInk = Color(hex: 0x97B2D8)
-  static let green = Color(hex: 0x22C55E)
-  static let corner: CGFloat = 4
+  static let bg = Color(hex: 0xF4FAF6)
+  static let surface = Color.white
+  static let raised = Color(hex: 0xE6F3EB)
+  static let ink = Color(hex: 0x15302A)
+  static let muted = Color(hex: 0x52685F)
+  static let hairline = Color(hex: 0xD8E7DE)
+  static let accent = Color(hex: 0x137A52)
+  static let accentInk = Color(hex: 0x137A52)
+  static let warn = Color(hex: 0x9A5B00)
+  static let green = Color(hex: 0x1FA870)
+  static let corner: CGFloat = 14
 
-  private static let mono: String? = ["JetBrainsMono-Bold", "JetBrainsMono-Regular"].first { NSFont(name: $0, size: 12) != nil }
-  /// Headings use JetBrains Mono when it is installed, else the system monospaced font.
-  static func heading(_ size: CGFloat) -> Font {
-    if let mono { return .custom(mono, size: size) }
-    return .system(size: size, weight: .semibold, design: .monospaced)
-  }
-  static func body(_ size: CGFloat = 13) -> Font { .system(size: size) }
+  static func heading(_ size: CGFloat) -> Font { .system(size: size, weight: .bold, design: .rounded) }
+  static func body(_ size: CGFloat = 13) -> Font { .system(size: size, design: .rounded) }
 }
 
 /// The Flisk bolt, drawn from the same points as resources/flisk-thunder.svg.
@@ -82,12 +78,11 @@ private struct ButtonBody: View {
   @Environment(\.isEnabled) private var enabled
   var body: some View {
     label
-      .font(.system(size: 13, weight: .medium))
-      .foregroundColor(primary ? Theme.bg : Theme.ink)
-      .padding(.horizontal, 12).padding(.vertical, 6)
-      .background(primary ? Color.white.opacity(pressed ? 0.8 : 1) : (pressed ? Theme.surface : Theme.raised))
-      .clipShape(RoundedRectangle(cornerRadius: Theme.corner))
-      .overlay(RoundedRectangle(cornerRadius: Theme.corner).stroke(primary ? Color.clear : Theme.hairline))
+      .font(.system(size: 13, weight: .semibold, design: .rounded))
+      .foregroundColor(primary ? .white : Theme.ink)
+      .padding(.horizontal, 16).padding(.vertical, 8)
+      .background(primary ? Theme.accent.opacity(pressed ? 0.8 : 1) : (pressed ? Theme.hairline : Theme.raised))
+      .clipShape(Capsule())
       .opacity(enabled ? 1 : 0.4)
   }
 }
@@ -102,6 +97,7 @@ struct SecondaryButton: ButtonStyle {
 /// The text shown in the first run window and in the menu. Kept in one place so they never differ.
 enum Words {
   static let leaves = "Your voice and your screen picture never leave this Mac. When a request needs the AI, Flisk Control sends your words and the names and text of the controls in the front window to the AI you picked. With the free Flisk AI that can include outside free model providers, so do not use it with private windows open."
+  static let short = "Your voice stays on this Mac. When a request needs the AI, your words and the text of the front window go to the AI you pick."
   static let stays = "Fields that macOS marks as password fields are never read. Fields named like a password, code or card are hidden too, and terminals, settings and password managers are read by control names only."
   static let dryRun = "Dry run shows what Flisk Control would click and type, but does nothing, so you can check it first."
   static let hotkey = "Hold Control+Option+Space to talk, tap it to type"

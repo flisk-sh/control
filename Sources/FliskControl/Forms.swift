@@ -65,10 +65,10 @@ struct PermissionRows: View {
   private func row(_ name: String, _ why: String, _ g: Grant, _ fix: @escaping () -> Void) -> some View {
     HStack(alignment: .center, spacing: 10) {
       Image(systemName: g == .granted ? "checkmark.circle.fill" : "circle")
-        .foregroundColor(g == .granted ? Theme.green : Theme.muted).font(.system(size: 16))
+        .foregroundColor(g == .granted ? Theme.green : Theme.muted).font(.system(size: 20))
         .accessibilityLabel(g == .granted ? "Allowed" : "Not allowed yet")
       VStack(alignment: .leading, spacing: 2) {
-        Text(name).font(Theme.body(13)).foregroundColor(Theme.ink)
+        Text(name).font(Theme.heading(14)).foregroundColor(Theme.ink)
         Text(why).font(Theme.body(12)).foregroundColor(Theme.muted).fixedSize(horizontal: false, vertical: true)
       }
       Spacer()
@@ -77,7 +77,7 @@ struct PermissionRows: View {
           .accessibilityLabel(g == .denied ? "Open System Settings for \(name)" : "Allow \(name)")
       }
     }
-    .padding(10).background(Theme.surface)
+    .padding(14).background(Theme.surface)
     .clipShape(RoundedRectangle(cornerRadius: Theme.corner))
     .overlay(RoundedRectangle(cornerRadius: Theme.corner).stroke(Theme.hairline))
     .accessibilityElement(children: .combine)
@@ -124,7 +124,7 @@ struct KeyRow: View {
         }.frame(height: 24)
         if saved { Button("Remove") { KeyStore.clear(kind); saved = false }.buttonStyle(SecondaryButton()) }
       }
-      if !problem.isEmpty { Text(problem).font(Theme.body(12)).foregroundColor(Theme.accentInk) }
+      if !problem.isEmpty { Text(problem).font(Theme.body(12)).foregroundColor(Theme.warn) }
       if kind == .flisk {
         HStack(spacing: 12) {
           Link("Get a free Flisk key", destination: URL(string: "https://inference.flisk.si")!).font(Theme.body(12)).foregroundColor(Theme.accentInk)
@@ -185,21 +185,20 @@ struct FirstRunView: View {
   @ObservedObject var prefs: Prefs
   @StateObject private var perms = PermState()
   @State private var step = 0
+  @State private var details = false
   let finish: () -> Void
 
   var body: some View {
     VStack(alignment: .leading, spacing: 14) {
       HStack(spacing: 10) {
-        BoltMark(size: 24)
-        Text("Flisk Control").font(Theme.heading(18)).foregroundColor(Theme.ink)
+        Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 44, height: 44).accessibilityHidden(true)
+        Text("Flisk Control").font(Theme.heading(22)).foregroundColor(Theme.ink)
         Spacer()
         Text("Step \(step + 1) of 3").font(Theme.body(12)).foregroundColor(Theme.muted)
       }
-      Divider().overlay(Theme.hairline)
       ScrollView {
         VStack(alignment: .leading, spacing: 12) { content }.frame(maxWidth: .infinity, alignment: .leading)
       }
-      Divider().overlay(Theme.hairline)
       HStack {
         if step > 0 { Button("Back") { step -= 1 }.buttonStyle(SecondaryButton()) }
         Spacer()
@@ -210,7 +209,7 @@ struct FirstRunView: View {
     .padding(20)
     .frame(width: 520, height: 560)
     .background(Theme.bg)
-    .preferredColorScheme(.dark)
+    .preferredColorScheme(.light).tint(Theme.green)
     .onAppear { perms.start() }
     .onDisappear { perms.stop() }
   }
@@ -218,7 +217,7 @@ struct FirstRunView: View {
   @ViewBuilder private var content: some View {
     switch step {
     case 0:
-      title("Allow three things")
+      title("First, three permissions")
       PermissionRows(perms: perms)
       if !perms.all { Text("Each tick turns on by itself once you allow it.").font(Theme.body(12)).foregroundColor(Theme.muted) }
       privacy
@@ -238,15 +237,17 @@ struct FirstRunView: View {
     }
   }
 
-  private func title(_ s: String) -> some View { Text(s).font(Theme.heading(15)).foregroundColor(Theme.ink) }
+  private func title(_ s: String) -> some View { Text(s).font(Theme.heading(18)).foregroundColor(Theme.ink) }
   private var privacy: some View {
-    VStack(alignment: .leading, spacing: 4) {
-      Text("What leaves this Mac").font(Theme.heading(12)).foregroundColor(Theme.ink)
-      Text(Words.leaves + " " + Words.stays).font(Theme.body(12)).foregroundColor(Theme.muted).fixedSize(horizontal: false, vertical: true)
+    VStack(alignment: .leading, spacing: 6) {
+      Text(Words.short).font(Theme.body(13)).foregroundColor(Theme.ink).fixedSize(horizontal: false, vertical: true)
+      DisclosureGroup("The details", isExpanded: $details) {
+        Text(Words.leaves + " " + Words.stays).font(Theme.body(12)).foregroundColor(Theme.muted)
+          .fixedSize(horizontal: false, vertical: true).padding(.top, 4).frame(maxWidth: .infinity, alignment: .leading)
+      }.font(Theme.body(12)).foregroundColor(Theme.accentInk)
     }
-    .padding(10).frame(maxWidth: .infinity, alignment: .leading).background(Theme.surface)
+    .padding(14).frame(maxWidth: .infinity, alignment: .leading).background(Theme.raised)
     .clipShape(RoundedRectangle(cornerRadius: Theme.corner))
-    .overlay(RoundedRectangle(cornerRadius: Theme.corner).stroke(Theme.hairline))
   }
 }
 
@@ -283,7 +284,7 @@ struct SettingsView: View {
     }
     .frame(width: 520, height: 640)
     .background(Theme.bg)
-    .preferredColorScheme(.dark)
+    .preferredColorScheme(.light).tint(Theme.green)
     .onAppear { perms.start(); loadLocales() }
     .onDisappear { perms.stop() }
   }

@@ -167,7 +167,7 @@ struct HudView: View {
     HStack(alignment: .top, spacing: 12) {
       icon.frame(width: 22, height: 22)
       VStack(alignment: .leading, spacing: 6) {
-        Text(label).font(Theme.heading(10)).foregroundColor(Theme.muted).textCase(.uppercase)
+        Text(label).font(Theme.heading(12)).foregroundColor(Theme.muted)
         ForEach(Array(past.enumerated()), id: \.offset) { _, s in
           HStack(alignment: .top, spacing: 6) {
             Image(systemName: "checkmark").font(.system(size: 9, weight: .bold)).foregroundColor(Theme.green).padding(.top, 4)
@@ -178,11 +178,12 @@ struct HudView: View {
       }
       Spacer(minLength: 0)
     }
-    .padding(14)
+    .padding(18)
     .frame(width: 440, alignment: .leading)
-    .background(Theme.bg)
-    .clipShape(RoundedRectangle(cornerRadius: 10))
-    .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.hairline))
+    .background(Theme.surface)
+    .environment(\.colorScheme, .light)
+    .clipShape(RoundedRectangle(cornerRadius: 22))
+    .overlay(RoundedRectangle(cornerRadius: 22).stroke(Theme.hairline))
     .accessibilityElement(children: .contain)
     .accessibilityLabel("Flisk Control")
   }
@@ -205,8 +206,8 @@ struct HudView: View {
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.7).repeatForever(autoreverses: true), value: pulse)
         .onAppear { pulse = true }
         .accessibilityLabel("Listening")
-    case .error: Image(systemName: "exclamationmark.triangle").foregroundColor(Theme.accentInk).accessibilityLabel("Error")
-    case .confirm: Image(systemName: "questionmark.circle").foregroundColor(Theme.accentInk).accessibilityLabel("Question")
+    case .error: Image(systemName: "exclamationmark.bubble.fill").font(.system(size: 18)).foregroundColor(Theme.warn).accessibilityLabel("Error")
+    case .confirm: Image(systemName: "hand.raised.fill").font(.system(size: 18)).foregroundColor(Mood.asking.color).accessibilityLabel("Question")
     default: BoltMark(size: 20)
     }
   }
@@ -219,7 +220,7 @@ struct HudView: View {
     case .doing: return "Working"
     case .answer: return "Done"
     case .error: return "Problem"
-    case .confirm: return "Are you sure?"
+    case .confirm: return "Shall I?"
     case .hidden: return ""
     }
   }
@@ -238,7 +239,7 @@ struct HudView: View {
       Text(t).font(Theme.body(15)).foregroundColor(Theme.ink).lineLimit(6).fixedSize(horizontal: false, vertical: true)
     case .error(let t, let n):
       Text(t).font(Theme.body(15)).foregroundColor(Theme.ink).lineLimit(4).fixedSize(horizontal: false, vertical: true)
-      Text(n).font(Theme.body(13)).foregroundColor(Theme.accentInk).fixedSize(horizontal: false, vertical: true)
+      Text(n).font(Theme.body(13)).foregroundColor(Theme.muted).fixedSize(horizontal: false, vertical: true)
     case .confirm(let q):
       Text(q).font(Theme.body(15)).foregroundColor(Theme.ink).lineLimit(5).fixedSize(horizontal: false, vertical: true)
       HStack(spacing: 8) {
