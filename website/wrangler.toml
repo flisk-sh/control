@@ -1,0 +1,13 @@
+# The Flisk Control website. Deploy: cd website && bunx wrangler@4 deploy
+# The custom domain needs no DNS record of its own; Cloudflare creates it.
+name = "flisk-control-site"
+main = "worker.js"
+compatibility_date = "2026-11-09"
+routes = [{ pattern = "control.flisk.si", custom_domain = true }]
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+not_found_handling = "404-page"
+# Only the download link runs code. Everything else is a static file, which costs no Worker requests.
+run_worker_first = ["/download/*"]

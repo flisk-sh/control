@@ -1,0 +1,310 @@
+// Runs one spoken task: instant command if there is one, otherwise ask the model in short rounds.
+// Every action goes through the gate. Stop by cancelling the Task that runs handle.
+import Foundation
+
+public actor TalkLoop {
+  private let reader: ScreenReader
+  private let runner: ActionRunner
+  private let brain: Brain
+  private let dryRun: Bool
+  private let confirm: @Sendable (String) async -> Bool
+  private let onEvent: @Sendable (TalkEvent) -> Void
+  private let settle: Duration
+
+  public init(reader: ScreenReader, runner: ActionRunner, brain: Brain, dryRun: Bool,
+              confirm: @escaping @Sendable (String) async -> Bool, onEvent: @escaping @Sendable (TalkEvent) -> Void) {
+    self.init(reader: reader, runner: runner, brain: brain, dryRun: dryRun, confirm: confirm, onEvent: onEvent,
+              settle: .milliseconds(350))
+  }
+
+  /// Same, with a chosen wait after an action that can change the screen (tests use a tiny one).
+  public init(reader: ScreenReader, runner: ActionRunner, brain: Brain, dryRun: Bool,
+              confirm: @escaping @Sendable (String) async -> Bool, onEvent: @escaping @Sendable (TalkEvent) -> Void,
+              settle: Duration) {
+    self.reader = reader; self.runner = runner; self.brain = brain; self.dryRun = dryRun
+    self.confirm = confirm; self.onEvent = onEvent; self.settle = settle
+  }
+
+  public func handle(_ heard: String) async {
+    let request = heard.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !request.isEmpty else { return }
+    switch await execute(request) {
+    case .finished(let t): onEvent(.finished(t))
+    case .failed(let t): onEvent(.failed(t))
+    case .stopped: onEvent(.stopped)   // the only place that emits it, so it happens once
+    }
+  }
+
+  // MARK: one task
+
+  private enum Ending { case finished(String), failed(String), stopped }
+  private enum Batch { case end(Ending), more(Screen?), completed }
+  private struct RunState {
+    var cur: Screen                 // the latest read; the runner's ids refer to this one
+    var history: [Step] = []
+    var brainCalls = 0
+    var actionCount = 0
+    var last: Action?
+    var streak = 0
+    var dirty = false               // the screen may have changed since `cur` was read
+  }
+
+  private static let maxBrainCalls = 6
+  private static let maxActions = 20
+  private static let tooMany = "That is taking too many steps, so I stopped."
+
+  private func execute(_ request: String) async -> Ending {
+    if Task.isCancelled { return .stopped }
+    guard var screen = await freshRead() else {
+      return Task.isCancelled ? .stopped : .failed("I cannot see the screen. Check that Accessibility is on.")
+    }
+    var st = RunState(cur: screen)
+
+    if let a = instant(request, screen: screen) {
+      switch await runBatch([a], seen: screen, request: request, st: &st, instant: true) {
+      case .end(let e): return e
+      case .completed: return .finished(summary(a, screen))
+      case .more(let s): if let s { screen = s }   // the screen moved on: let the model plan it
+      }
+    }
+
+    while true {
+      if Task.isCancelled { return .stopped }
+      guard st.brainCalls < Self.maxBrainCalls else { return .failed(Self.tooMany) }
+      st.brainCalls += 1
+      onEvent(.thinking)
+      let actions: [Action]
+      do { actions = try await brain.next(request: request, screen: screen, history: st.history) }
+      catch {
+        return Task.isCancelled ? .stopped : .failed((error as? TalkError)?.message ?? "I could not reach the model. Try again in a moment.")
+      }
+      if Task.isCancelled { return .stopped }
+      if actions.isEmpty { return .failed("I did not know what to do.") }
+      st.dirty = true   // time passed while the model thought
+      var next: Screen?
+      switch await runBatch(actions, seen: screen, request: request, st: &st, instant: false) {
+      case .end(let e): return e
+      case .more(let s): next = s
+      case .completed: break
+      }
+      if let next { screen = next }
+      else if let s = await freshRead() { screen = s; st.cur = s }
+      else { return Task.isCancelled ? .stopped : .failed("I lost sight of the screen.") }
+    }
+  }
+
+  /// Runs the actions in order. `seen` is the screen the ids were chosen from.
+  private func runBatch(_ actions: [Action], seen: Screen, request: String, st: inout RunState, instant: Bool) async -> Batch {
+    var lastSaid: String?
+    var touchedMac = false
+    var appMayChange = false      // an open in this batch means later steps may meet another app
+    var firstInBatch = true       // only the first step still matches what the model saw
+    for action in actions {
+      if Task.isCancelled { return .end(.stopped) }
+      switch action {
+      case .say(let t):
+        onEvent(.said(t)); st.history.append(Step(action: action, result: "ok")); lastSaid = t; continue
+      case .done(let t):
+        // The answer the person should see and hear is the said text, not a bare "Answered.".
+        st.history.append(Step(action: action, result: "ok")); return .end(.finished(lastSaid ?? t))
+      default: break
+      }
+      touchedMac = true
+      defer { firstInBatch = false; if opensApp(action) { appMayChange = true } }
+
+      if dryRun {
+        if case .refuse(let why) = judge(action, on: st.cur, request: request) { return .end(.failed(why)) }
+        onEvent(.acting(action))
+        if settle > .zero { do { try await Task.sleep(for: settle * 2) } catch { return .end(.stopped) } }   // slow enough to follow
+        continue
+      }
+      if st.actionCount >= Self.maxActions { return .end(.failed(Self.tooMany)) }
+      // Repeating a key or a scroll is normal ("down three times"); repeating a click, typing or opening is a stuck model.
+      let streak = action == st.last ? st.streak + 1 : 1
+      if streak >= 3, repeatable(action) == false { return .end(.failed("I kept trying the same thing, so I stopped.")) }
+
+      if st.dirty {
+        guard let fresh = await freshRead() else { return .end(Task.isCancelled ? .stopped : .failed("I lost sight of the screen.")) }
+        st.dirty = false
+        if !opensApp(action) && !appMayChange {
+          // The person may have switched apps while the model thought: never act in an app the model did not see.
+          let moved = fresh.bundleID != seen.bundleID
+            || (firstInBatch && idOf(action) == nil && !same(seen.elements.first { $0.focused }, fresh.elements.first { $0.focused }) )
+          if moved {
+            st.history.append(Step(action: action, result: "The screen changed, so I did not do this."))
+            st.cur = fresh; return .more(fresh)
+          }
+        }
+        if let id = idOf(action) {
+          guard seen.element(id) != nil else {   // the model made up an id: tell it, do not guess
+            st.history.append(Step(action: action, result: "That item is not on the screen."))
+            st.cur = fresh; return .more(fresh)
+          }
+          if !same(seen.element(id), fresh.element(id)) {
+            st.history.append(Step(action: action, result: "The screen changed, so I did not do this."))
+            st.cur = fresh; return .more(fresh)
+          }
+        }
+        st.cur = fresh
+      }
+
+      switch judge(action, on: st.cur, request: request) {
+      case .allow: break
+      case .refuse(let why):
+        st.history.append(Step(action: action, result: why)); return .end(.failed(why))
+      case .confirm(let question):
+        onEvent(.asking(action))
+        guard let yes = await ask(question) else { return .end(.stopped) }
+        if !yes {
+          st.history.append(Step(action: action, result: "The person said no."))
+          return .end(.finished("Okay. I did not do that."))
+        }
+        // The screen may have changed while the person thought: look again before acting.
+        guard let fresh = await freshRead() else { return .end(Task.isCancelled ? .stopped : .failed("I lost sight of the screen.")) }
+        if Task.isCancelled { return .end(.stopped) }
+        var unchanged = sameTarget(action, st.cur, fresh)
+        let again = judge(action, on: fresh, request: request)
+        // A different question on the fresh screen means the person said yes to something else.
+        if case .confirm(let q2) = again, q2 != question { unchanged = false }
+        st.cur = fresh
+        if !unchanged {
+          st.history.append(Step(action: action, result: "The screen changed, so I did not do this."))
+          return .more(fresh)
+        }
+        if case .refuse(let why) = again {
+          st.history.append(Step(action: action, result: why)); return .end(.failed(why))
+        }
+      }
+
+      if Task.isCancelled { return .end(.stopped) }
+      onEvent(.acting(action))
+      st.last = action; st.streak = streak; st.actionCount += 1
+      do {
+        try await runner.run(action, on: st.cur)
+        st.history.append(Step(action: action, result: "ok"))
+      } catch {
+        if Task.isCancelled { return .end(.stopped) }
+        let why = (error as? TalkError)?.message ?? "That did not work."
+        st.history.append(Step(action: action, result: why))
+        // An instant "open x" can be a guess at an app name, so the model gets to try; other instant failures end.
+        if instant, case .open = action { return .more(nil) }
+        return instant ? .end(.failed(why)) : .more(nil)   // the model sees the failure and can try another way
+      }
+      if changesScreen(action) {
+        if settle > .zero { do { try await Task.sleep(for: settle) } catch { return .end(.stopped) } }
+        st.dirty = true
+      }
+    }
+    if !touchedMac, let said = lastSaid { return .end(.finished(said)) }
+    if dryRun { return .end(.finished("Dry run: I did not touch anything.")) }
+    return .completed
+  }
+
+  // MARK: helpers
+
+  private func freshRead() async -> Screen? { try? await reader.read() }
+
+  /// Asks the person. Returns nil when the task is cancelled while the question is open.
+  private func ask(_ question: String) async -> Bool? {
+    let answer = Answer()
+    let confirm = self.confirm
+    return await withTaskCancellationHandler {
+      await withCheckedContinuation { (c: CheckedContinuation<Bool?, Never>) in
+        answer.install(c)
+        answer.attach(Task { answer.finish(await confirm(question)) })
+      }
+    } onCancel: { answer.finish(nil) }
+  }
+}
+
+// MARK: pure helpers
+
+/// Resumes the waiting task once, from whichever comes first: the answer or the cancel.
+private final class Answer: @unchecked Sendable {
+  private let lock = NSLock()
+  private var cont: CheckedContinuation<Bool?, Never>?
+  private var task: Task<Void, Never>?
+  private var done = false
+  private var value: Bool?
+
+  func install(_ c: CheckedContinuation<Bool?, Never>) {
+    lock.lock()
+    if done { let v = value; lock.unlock(); c.resume(returning: v) } else { cont = c; lock.unlock() }
+  }
+  func attach(_ t: Task<Void, Never>) {
+    lock.lock(); let stop = done && value == nil; if !done { task = t }; lock.unlock()
+    if stop { t.cancel() }
+  }
+  func finish(_ v: Bool?) {
+    lock.lock()
+    if done { lock.unlock(); return }
+    done = true; value = v
+    let c = cont, t = task; cont = nil; task = nil
+    lock.unlock()
+    if v == nil { t?.cancel() }   // let the question go away too
+    c?.resume(returning: v)
+  }
+}
+
+private func idOf(_ a: Action) -> Int? {
+  switch a {
+  case .click(let id): return id
+  case .type(_, let into): return into
+  default: return nil
+  }
+}
+
+private func same(_ a: Element?, _ b: Element?) -> Bool {
+  guard let a, let b else { return false }
+  return a.role == b.role && a.label == b.label
+}
+
+/// Still safe to do what was just confirmed: same app, same window, same controls, same target and focus.
+private func sameTarget(_ action: Action, _ old: Screen, _ new: Screen) -> Bool {
+  switch action {
+  case .click, .type, .press:
+    guard old.bundleID == new.bundleID, old.window == new.window else { return false }
+    // Compare the controls by role and name only: values and captions change on their own.
+    func shape(_ s: Screen) -> [String] { s.elements.filter { $0.role != "text" }.map { $0.role + "|" + $0.label } }
+    guard shape(old) == shape(new) else { return false }
+    if let id = idOf(action) { return same(old.element(id), new.element(id)) }
+    let a = old.elements.first { $0.focused }, b = new.elements.first { $0.focused }
+    return (a == nil && b == nil) || same(a, b)
+  default:
+    return true
+  }
+}
+
+private func opensApp(_ a: Action) -> Bool {
+  switch a {
+  case .open, .openURL: return true
+  default: return false
+  }
+}
+
+/// Keys and scrolls may repeat; the other actions repeated three times mean the model is stuck.
+private func repeatable(_ a: Action) -> Bool {
+  switch a {
+  case .press, .scroll: return true
+  default: return false
+  }
+}
+
+private func changesScreen(_ a: Action) -> Bool {
+  switch a {
+  case .click, .press, .open, .openURL: return true
+  default: return false
+  }
+}
+
+private func summary(_ a: Action, _ screen: Screen) -> String {
+  switch a {
+  case .click(let id): return "Clicked \"\(screen.element(id)?.label ?? "it")\"."
+  case .type: return "Typed it."
+  case .press(let k): return "Pressed \(k)."
+  case .scroll(let d): return "Scrolled \(d.rawValue)."
+  case .open(let app): return "Opened \(app)."
+  case .openURL(let s): return "Opened \(URLComponents(string: s)?.host ?? "the link")."
+  case .say(let t), .done(let t): return t
+  }
+}

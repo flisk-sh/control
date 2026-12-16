@@ -1,4 +1,4 @@
-// The contract between the parts of Flisk Talk. Pure Swift: no AppKit, no network, no Accessibility here.
+// The contract between the parts of Flisk Control. Pure Swift: no AppKit, no network, no Accessibility here.
 import Foundation
 
 /// One thing on screen the person could act on, read from Accessibility. Never holds the value of a password field.
@@ -58,7 +58,7 @@ public protocol ActionRunner: Sendable { func run(_ action: Action, on screen: S
 public protocol Brain: Sendable { func next(request: String, screen: Screen, history: [Step]) async throws -> [Action] }
 
 public enum TalkEvent: Sendable, Equatable {
-  case thinking, acting(Action), said(String), finished(String), failed(String), stopped
+  case thinking, asking(Action), acting(Action), said(String), finished(String), failed(String), stopped
 }
 
 public struct TalkError: Error, Sendable, Equatable, LocalizedError {
