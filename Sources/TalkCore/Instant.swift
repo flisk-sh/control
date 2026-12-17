@@ -83,6 +83,11 @@ private let fixed: [String: Action] = {
   for (way, d) in [("down", Direction.down), ("up", .up)] {
     for p in ["page \(way)", "scroll \(way) a bit", "scroll \(way) a little", "scroll \(way) more", "scroll \(way) again"] { m[p] = .scroll(d) }
   }
+  // Left and right are arrow keys, which move a game. Up and down stay a scroll: a real arrow would move a page only a little.
+  for (key, words) in [("left", ["влево", "вліво", "налево", "ліворуч"]), ("right", ["вправо", "направо", "праворуч"])] {
+    for p in words + [key, "move \(key)", "swipe \(key)"] { m[p] = .press(key) }
+  }
+  for key in ["up", "down"] { for p in ["move \(key)", "swipe \(key)"] { m[p] = .press(key) } }
   return m
 }()
 

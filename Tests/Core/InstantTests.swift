@@ -26,6 +26,7 @@ func instantTests() async {
       ("undo", .press("cmd+z")), ("redo", .press("cmd+shift+z")), ("copy", .press("cmd+c")),
       ("paste", .press("cmd+v")), ("select all", .press("cmd+a")), ("Select all!", .press("cmd+a")),
       ("ok, undo", .press("cmd+z")), ("okay undo", .press("cmd+z")),
+      ("left", .press("left")), ("Влево.", .press("left")), ("вправо", .press("right")), ("move up", .press("up")), ("swipe down", .press("down")),
     ]
     for (heard, want) in cases { equal(instant(heard, screen: nil), want) }
   }
