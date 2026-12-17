@@ -8,6 +8,7 @@ await instantTests()
 await gateTests()
 await loopTests()
 await brainTests()
+await turnTests()
 
 print(failed == 0 ? "\(passed) tests passed" : "\(failed) FAILED, \(passed) passed")
 exit(failed == 0 ? 0 : 1)

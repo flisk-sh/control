@@ -42,6 +42,7 @@ func runCLI(_ args: [String]) -> Never {
     guard let s = try? String(contentsOfFile: path, encoding: .utf8) else { line("failed: The key file could not be read."); exit(1) }
     key = s.trimmingCharacters(in: .whitespacesAndNewlines)
   }
+  if base == BrainConfig.fliskBaseURL && key.isEmpty { base = BrainConfig.fliskGuestURL }
   let config = BrainConfig(baseURL: base, model: value("--model") ?? BrainConfig.fliskModel, key: key)
   let pid = value("--target-pid").flatMap { Int32($0) }
 

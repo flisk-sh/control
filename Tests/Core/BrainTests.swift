@@ -114,7 +114,7 @@ func brainTests() async {
     expect(w.count <= 4500, "\(w.count) chars")
   }
 
-  await test("request: endpoint, headers, forced act tool, small settings") {
+  await test("request: endpoint, headers, plain JSON asked for, small settings") {
     let b = brain()
     StubURL.handler = { _, _ in toolReply([["do": "click", "id": 7], ["do": "done", "text": "Sent."]]) }
     _ = try await ask(b)
@@ -129,8 +129,7 @@ func brainTests() async {
     equal(j["model"] as? String, "m1")
     equal(j["max_tokens"] as? Int, 700)
     equal(j["temperature"] as? Int, 0)
-    equal((j["tool_choice"] as? [String: String]) ?? [:], ["type": "tool", "name": "act"])
-    equal(((j["tools"] as? [[String: Any]])?.first?["name"]) as? String, "act")
+    expect(j["tools"] == nil && (j["system"] as? String ?? "").contains("{\"steps\":[...]}"))
     let user = (((j["messages"] as? [[String: Any]])?.first?["content"]) as? String) ?? ""
     expect(user.hasPrefix("Request: send it"), user)
     expect(user.contains("<screen>") && user.contains("</screen>") && user.contains("[7] button \"Send\""), user)
@@ -145,6 +144,14 @@ func brainTests() async {
     _ = try await ask(b)
     expect(StubURL.seen[0].request.value(forHTTPHeaderField: "x-api-key") == nil)
     equal(StubURL.seen[0].request.url?.absoluteString, "https://api.test/v1/messages")
+  }
+
+  await test("request: the free AI works with no key, at its own address") {
+    let b = brain(base: BrainConfig.fliskGuestURL.absoluteString, key: "")
+    StubURL.handler = { _, _ in toolReply([["do": "done", "text": "ok"]]) }
+    _ = try await ask(b)
+    equal(StubURL.seen[0].request.url?.absoluteString, "https://inference.flisk.si/v1/guest/messages")
+    expect(StubURL.seen[0].request.value(forHTTPHeaderField: "x-api-key") == nil)
   }
 
   await test("size: a typical screen stays near 1,500 input tokens") {
@@ -227,7 +234,7 @@ func brainTests() async {
     expect(a.contains("https://inference.flisk.si") && a.contains("key"), a)
     StubURL.handler = { _, _ in errorReply(429, "this key's daily limit of 20 agent requests is used up; it resets at 00:00 UTC") }
     let d = await errorOf { _ = try await ask(b) }
-    expect(d.contains("Today's free allowance is used up") && d.contains("own Claude key") && d.contains("local model"), d)
+    expect(d.contains("free AI requests are used up") && d.contains("own Claude key") && d.contains("local model"), d)
     StubURL.handler = { _, _ in errorReply(429, "rate limit: 60 requests per minute") }
     let f = await errorOf { _ = try await ask(b) }
     expect(f.contains("too fast") && !f.contains("allowance"), f)

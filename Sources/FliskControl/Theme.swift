@@ -96,9 +96,9 @@ struct SecondaryButton: ButtonStyle {
 
 /// The text shown in the first run window and in the menu. Kept in one place so they never differ.
 enum Words {
-  static let leaves = "Your voice and your screen picture never leave this Mac. When a request needs the AI, Flisk Control sends your words and the names and text of the controls in the front window to the AI you picked. With the free Flisk AI that can include outside free model providers, so do not use it with private windows open."
+  static let leaves = "Your voice and your screen picture never leave this Mac. When a request needs the AI, Flisk Control sends your words and the names and text of the controls in the front window to the AI in use: Flisk's free AI, unless you pick another. The free Flisk AI can include outside free model providers, so do not use it with private windows open."
   static let short = "Your voice stays on this Mac. When a request needs the AI, your words and the text of the front window go to the AI you pick."
   static let stays = "Fields that macOS marks as password fields are never read. Fields named like a password, code or card are hidden too, and terminals, settings and password managers are read by control names only."
   static let dryRun = "Dry run shows what Flisk Control would click and type, but does nothing, so you can check it first."
-  static let hotkey = "Hold Control+Option+Space to talk, tap it to type"
+  static let hotkey = "Press Control+Option+Space to talk, twice to type"
 }

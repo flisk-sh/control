@@ -58,7 +58,7 @@ struct PermissionRows: View {
   var body: some View {
     VStack(spacing: 8) {
       row("Accessibility", "Lets Flisk Control read the controls in the front window and click them.", perms.accessibility, perms.fixAccessibility)
-      row("Microphone", "Lets Flisk Control hear you while you hold the keys.", perms.microphone, perms.fixMicrophone)
+      row("Microphone", "Lets Flisk Control hear you after you press the keys.", perms.microphone, perms.fixMicrophone)
       row("Speech Recognition", "Turns your voice into words on this Mac.", perms.speech, perms.fixSpeech)
     }
   }
@@ -116,7 +116,7 @@ struct KeyRow: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 6) {
       HStack {
-        KeyField(placeholder: saved ? "Key saved. Paste a new one to replace it." : "Paste your key") { text in
+        KeyField(placeholder: saved ? "Key saved. Paste a new one to replace it." : kind == .flisk ? "Key, only if you want more requests" : "Paste your key") { text in
           let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
           guard !t.isEmpty else { return }
           do { try KeyStore.write(kind, t); problem = "" } catch { problem = error.localizedDescription }
@@ -160,7 +160,7 @@ struct BrainForm: View {
       Group {
         switch prefs.brain {
         case .flisk:
-          note("Free, with daily limits. Simple commands such as opening an app never use it.")
+          note("Free and ready, no key needed. A free key gives you more requests a day. Simple commands such as opening an app never use it.")
           KeyRow(kind: .flisk)
         case .claude:
           note("Uses \(Prefs.claudeURL.absoluteString) with the model \(Prefs.claudeModel). Your key goes only there.")
@@ -227,12 +227,12 @@ struct FirstRunView: View {
       privacy
     default:
       title("Try it")
-      Text("Hold Control+Option+Space, say \"open Notes\", then let go.").font(Theme.body(14)).foregroundColor(Theme.ink)
+      Text("Press Control+Option+Space once and say \"open Notes\". Nothing to hold. Dictation must be on in System Settings, Keyboard.").font(Theme.body(14)).foregroundColor(Theme.ink)
         .fixedSize(horizontal: false, vertical: true)
       Toggle(isOn: $prefs.dryRun) {
         Text("Dry run").font(Theme.body(13)).foregroundColor(Theme.ink)
       }.toggleStyle(.switch)
-      Text(Words.dryRun + " Turn it off here when you want it to act for real. You can change it later from the menu bar icon.")
+      Text(Words.dryRun + " It is off, so what you say really happens. You can change it later from the menu bar icon.")
         .font(Theme.body(12)).foregroundColor(Theme.muted).fixedSize(horizontal: false, vertical: true)
     }
   }

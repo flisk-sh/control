@@ -1,4 +1,4 @@
-// The menu-bar app: hold the key, talk, let go, and the loop runs.
+// The menu-bar app: press the keys once, talk, and the loop runs when you pause.
 import SwiftUI
 import AppKit
 import TalkCore
@@ -18,7 +18,7 @@ import TalkMac
   private var retry: Timer?
   private var generation = 0          // each request gets one; events from an older one are dropped
   private var lastSaid = ""
-  private var pressedAt = Date.distantPast
+  private var heard = ""              // what was said so far in this request
 
   func applicationDidFinishLaunching(_ n: Notification) {
     NSApp.setActivationPolicy(.accessory)
@@ -35,11 +35,11 @@ import TalkMac
   }
   private var testPID: pid_t? { argument("--target-pid").flatMap { pid_t($0) } }
 
-  // MARK: Hold to talk
+  // MARK: Press to talk
 
   /// Needs Accessibility. Until it is allowed, try again every two seconds so the key starts working without a restart.
   private func startHotKey() {
-    let key = HotKey(onDown: { [weak self] in self?.down() }, onUp: { [weak self] in self?.up() }, onStop: { [weak self] in self?.stopAll() })
+    let key = HotKey(onPress: { [weak self] in self?.pressed() }, onStop: { [weak self] in self?.stopAll() })
     if key.start() {
       hotKey = key; retry?.invalidate(); retry = nil; status("Ready")
     } else {
@@ -48,14 +48,22 @@ import TalkMac
     }
   }
 
-  private func down() {
+  /// One press listens, and a pause ends the request. Pressing again ends it at once, or opens the box for typing when nothing was said.
+  private func pressed() {
+    if listener != nil {
+      let words = heard
+      stopRunning()
+      if words.isEmpty { typeRequest() } else { start(words) }
+      return
+    }
     stopRunning()                                   // a new request stops the one in progress
-    pressedAt = Date()
     Task.detached { _ = try? await AXScreenReader().read() }    // Electron apps need a second or two to list their controls
     let l = Listener(locale: prefs.locale)
     do {
-      try l.start { [weak self] words in self?.hud.show(.listening(words)) }
-      listener = l
+      try l.start(onPartial: { [weak self] words in self?.heard = words; self?.hud.show(.listening(words)) },
+                  onTurn: { [weak self] words in self?.listener = nil; self?.start(words) },
+                  onDeaf: { [weak self] why in self?.listener = nil; self?.deaf(why) })
+      listener = l; heard = ""
       hud.show(.listening(""))
       status("Listening")
     } catch {
@@ -63,23 +71,14 @@ import TalkMac
     }
   }
 
-  private func up() {
-    if Date().timeIntervalSince(pressedAt) < 0.35 { typeRequest(); return }   // a tap, not a hold
-    guard let l = listener else { return }
-    listener = nil
-    hud.show(.thinking)
-    status("Working")
-    let mine = generation
-    running = Task { [weak self] in
-      defer { Task { @MainActor in if self?.generation == mine { self?.status("Ready") } } }
-      do {
-        let heard = try await l.stop().trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !Task.isCancelled, let self else { return }
-        if heard.isEmpty { self.hud.show(.error("I did not hear anything.", "Hold the keys, speak, then let go.")); self.status("Ready"); return }
-        await self.run(heard, generation: mine)
-      } catch {
-        if !Task.isCancelled && self?.generation == mine { self?.fail(error.localizedDescription) }
-      }
+  private func deaf(_ why: Deaf) {
+    status("Ready")
+    switch why {
+    case .quiet: hud.show(.error("I did not hear anything.", "Press the keys once, then talk."))
+    case .dictationOff:
+      hud.show(.error("I cannot hear you, because Dictation is off on this Mac.", "Turn it on once in the window that just opened. Your voice still stays on this Mac."))
+      Permissions.openDictation()
+    case .failed(let reason): hud.show(.error("I had to stop listening.", reason))
     }
   }
 

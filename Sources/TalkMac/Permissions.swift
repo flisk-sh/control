@@ -29,6 +29,11 @@ public enum Permissions {
     }
   }
 
+  /// Apple's offline recognizer works only while Dictation (or Siri) is on.
+  public static func openDictation() {
+    if let url = URL(string: "x-apple.systempreferences:com.apple.Keyboard-Settings.extension?Dictation") { NSWorkspace.shared.open(url) }
+  }
+
   public static func openSettings(_ pane: Pane) {
     let key = switch pane { case .accessibility: "Accessibility"; case .microphone: "Microphone"; case .speech: "SpeechRecognition" }
     if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_\(key)") { NSWorkspace.shared.open(url) }

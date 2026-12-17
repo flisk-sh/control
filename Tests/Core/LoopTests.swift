@@ -82,6 +82,13 @@ func loopTests() async {
     await r.loop().handle("type hunter2")
     equal(r.ran, []); equal(r.events, [.failed("I will not type into a password field.")])
   }
+  await test("the model's first step runs when nothing has the focus, and is not asked for again") {
+    let r = Rig()
+    r.screens = [Screen(app: "Maps", bundleID: "m", window: "", elements: [Element(id: 1, role: "button", label: "Zoom")])]
+    r.batches = [[.scroll(.down), .press("cmd+f"), .done("ok")]]
+    await r.loop().handle("look a bit further and search please")
+    equal(r.ran, [.scroll(.down), .press("cmd+f")]); equal(r.brainSaw.count, 1)
+  }
   await test("model path: thinking, actions in order, done") {
     let r = Rig(); r.batches = [[.click(1), .type(text: "hi", into: 3), .done("Saved and typed.")]]
     await r.loop().handle("save and type hi")

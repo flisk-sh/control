@@ -37,14 +37,13 @@ public final class Listener {
   private var task: SFSpeechRecognitionTask?
   private var feeder: Feeder?
   private var observer: NSObjectProtocol?
-  private var text = ""
   private var generation = 0
-  private var waiter: CheckedContinuation<Void, Never>?
-  private var onPartial: (@MainActor (String) -> Void)?
+  private var turn: Turn?
+  private var onPartial: (@MainActor (String) -> Void)?, onDeaf: (@MainActor (Deaf) -> Void)?
 
   public init(locale: Locale) { self.locale = locale }
 
-  public func start(onPartial: @escaping @MainActor (String) -> Void) throws {
+  public func start(onPartial: @escaping @MainActor (String) -> Void, onTurn: @escaping @MainActor (String) -> Void, onDeaf: @escaping @MainActor (Deaf) -> Void) throws {
     cancel()                                    // a second start() begins again cleanly
     guard SFSpeechRecognizer.authorizationStatus() == .authorized else {
       throw TalkError("Speech recognition is off. Turn it on in System Settings > Privacy & Security > Speech Recognition.")
@@ -79,10 +78,11 @@ public final class Listener {
 
     generation += 1
     let gen = generation
-    text = ""; self.onPartial = onPartial
+    self.onPartial = onPartial; self.onDeaf = onDeaf
+    turn = Turn(done: { [weak self] t in self?.cancel(); onTurn(t) }, quiet: { [weak self] in self?.cancel(); onDeaf(.quiet) })
     self.engine = engine; request = req; self.feeder = feeder
-    task = Self.makeTask(recognizer, req) { [weak self] t, final in
-      Task { @MainActor in self?.heard(gen, t, final) }
+    task = Self.makeTask(recognizer, req) { [weak self] t, final, deaf in
+      Task { @MainActor in self?.heard(gen, t, final, deaf) }
     }
     // The microphone or its format changed (headphones, another device): carry on with the new format.
     observer = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main) { [weak self] _ in
@@ -90,40 +90,16 @@ public final class Listener {
     }
   }
 
-  /// Stops listening and returns the final text, waiting up to about 1.5 s for the recognizer to settle.
-  public func stop() async throws -> String {
-    guard engine != nil else { return text }
-    let gen = generation
-    halt()
-    request?.endAudio()
-    await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in
-      waiter = c
-      Task { @MainActor in
-        try? await Task.sleep(nanoseconds: 1_500_000_000)
-        if self.generation == gen { self.release() }
-      }
-    }
-    let result = text.trimmingCharacters(in: .whitespacesAndNewlines)
-    teardown()
-    return result
-  }
-
-  /// Drops everything heard so far.
-  public func cancel() {
-    halt()
-    teardown()
-    text = ""
-  }
+  /// Stops listening and drops what was heard.
+  public func cancel() { halt(); teardown() }
 
   // MARK: inside
 
-  private func heard(_ gen: Int, _ t: String?, _ final: Bool) {
+  private func heard(_ gen: Int, _ t: String?, _ final: Bool, _ deaf: Deaf?) {
     guard gen == generation else { return }
-    if let t { text = t; onPartial?(t) }
-    if final { release() }
+    if let t { onPartial?(t); turn?.heard(t) }
+    if let deaf, deaf != .quiet { let f = onDeaf; cancel(); f?(deaf) } else if final { turn?.finish() }
   }
-
-  private func release() { let w = waiter; waiter = nil; w?.resume() }
 
   private func halt() {
     if let o = observer { NotificationCenter.default.removeObserver(o); observer = nil }
@@ -134,8 +110,8 @@ public final class Listener {
   private func teardown() {
     generation += 1                             // late results from the old task are ignored
     task?.cancel(); task = nil
-    request = nil; engine = nil; feeder = nil; onPartial = nil
-    release()
+    turn?.end(); turn = nil
+    request = nil; engine = nil; feeder = nil; onPartial = nil; onDeaf = nil
   }
 
   private func reconfigure(_ gen: Int) {
@@ -153,10 +129,10 @@ public final class Listener {
     engine.inputNode.installTap(onBus: 0, bufferSize: 2048, format: f) { buf, _ in feeder.feed(buf) }
   }
   private nonisolated static func makeTask(_ r: SFSpeechRecognizer, _ req: SFSpeechAudioBufferRecognitionRequest,
-                                           _ out: @escaping @Sendable (String?, Bool) -> Void) -> SFSpeechRecognitionTask {
+                                           _ out: @escaping @Sendable (String?, Bool, Deaf?) -> Void) -> SFSpeechRecognitionTask {
     r.recognitionTask(with: req) { result, error in
-      if let result { out(result.bestTranscription.formattedString, result.isFinal) }
-      else if error != nil { out(nil, true) }
+      if let result { out(result.bestTranscription.formattedString, result.isFinal, nil) }
+      else if let error { out(nil, true, Deaf.why(error as NSError)) }
     }
   }
 }

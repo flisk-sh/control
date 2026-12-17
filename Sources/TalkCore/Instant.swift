@@ -14,6 +14,9 @@ public func instant(_ heard: String, screen: Screen?) -> Action? {
   return nil
 }
 
+/// A complete simple command: nothing more needs to be said.
+public func isWholeCommand(_ heard: String) -> Bool { fixed[collapse(cleanTail(stripLead(heard))).lowercased()] != nil }
+
 // MARK: fixed phrases
 
 private let fixed: [String: Action] = {

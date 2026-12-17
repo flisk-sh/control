@@ -73,7 +73,7 @@ enum KeyStore {
     brain = BrainKind(rawValue: d.string(forKey: "brain") ?? "") ?? .flisk
     ollamaModel = d.string(forKey: "ollamaModel") ?? ""
     speak = d.bool(forKey: "speak")                                  // off until asked for
-    dryRun = d.object(forKey: "dryRun") as? Bool ?? true             // on until the person turns it off
+    dryRun = d.object(forKey: "dryRun") as? Bool ?? false            // off: what you say happens. Risky steps still ask first
     firstRunDone = d.bool(forKey: "firstRunDone")
     let supported = Set(SFSpeechRecognizer.supportedLocales().map(\.identifier))
     let current = Locale.current.identifier
@@ -87,8 +87,8 @@ enum KeyStore {
     switch brain {
     case .flisk:
       let key = KeyStore.read(.flisk)
-      if key.isEmpty { return .failure(TalkError("Add your free Flisk key in Settings to use the AI. Simple commands still work.")) }
-      return .success(BrainConfig(baseURL: BrainConfig.fliskBaseURL, model: BrainConfig.fliskModel, key: key))
+      // No key: the free AI still works, with a smaller share a day.
+      return .success(BrainConfig(baseURL: key.isEmpty ? BrainConfig.fliskGuestURL : BrainConfig.fliskBaseURL, model: BrainConfig.fliskModel, key: key))
     case .claude:
       let key = KeyStore.read(.claude)
       if key.isEmpty { return .failure(TalkError("Add your Claude key in Settings to use Claude. Simple commands still work.")) }

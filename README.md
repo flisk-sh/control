@@ -1,6 +1,6 @@
 # Flisk Control
 
-Hold a key, say what you want, and let go. Flisk Control clicks and types for you in the front app.
+Press the keys once and say what you want. Flisk Control clicks and types for you in the front app.
 
 Use it two ways, or both. This repository is the Mac app, for all your apps. For websites, the same thing is built into [Flisk Browser](https://github.com/flisk-sh/browser): no second app, no extension and no Accessibility permission.
 
@@ -23,10 +23,10 @@ Flags: `--target-pid N`, `--dry-run`, `--base-url URL`, `--model M`, `--key-file
 ## First run
 
 1. Open the app. A window asks for Accessibility, Microphone and Speech Recognition. Each tick turns on by itself.
-2. Pick the AI: the free Flisk AI, Claude with your own key, or Ollama on this Mac.
-3. Try it. Hold Control+Option+Space, say something, let go. Dry run is on at first: it shows what would be clicked and does nothing. Turn it off in the last step when you are ready.
+2. The free Flisk AI is on, with no key. Change it here if you like: Claude with your own key, or Ollama on this Mac.
+3. Try it. Press Control+Option+Space once and say something. It starts when you pause. It really happens, and risky steps ask first. Turn on dry run if you only want to see what it would do.
 
-A short tap of the same keys opens a box for typing instead. "Type a request..." in the menu does the same.
+Press the same keys again before you say anything to type instead. "Type a request..." in the menu does the same.
 
 While it works, the Flisk bolt flies to the control it is about to use. Its ring is green while it listens, blue while the AI plans, white while it acts and amber while it waits for your answer. The panel at the bottom lists each step.
 
@@ -36,7 +36,7 @@ Press Esc twice, or Control+Option+Esc, or choose Stop in the menu, to stop ever
 
 ## What leaves this Mac
 
-Your voice and your screen picture never leave this Mac. When a request needs the AI, Flisk Control sends your words and the names and text of the controls in the front window to the AI you picked. With the free Flisk AI that can include outside free model providers, so do not use it with private windows open. Fields that macOS marks as password fields are never read. Fields named like a password, code or card are hidden too, and terminals, settings and password managers are read by control names only.
+Your voice and your screen picture never leave this Mac. When a request needs the AI, Flisk Control sends your words and the names and text of the controls in the front window to the AI in use: Flisk's free AI, unless you pick another. The free Flisk AI can include outside free model providers, so do not use it with private windows open. Fields that macOS marks as password fields are never read. Fields named like a password, code or card are hidden too, and terminals, settings and password managers are read by control names only.
 
 Keys are saved in `~/.flisk-control/key` (Flisk) and `~/.flisk-control/claude-key` (Claude). The folder is 0700 and the files are 0600. A key is only sent to the provider it belongs to. Ollama needs no key.
 
@@ -44,7 +44,7 @@ Keys are saved in `~/.flisk-control/key` (Flisk) and `~/.flisk-control/claude-ke
 
 | What | Limit |
 | --- | --- |
-| Flisk free AI | 2,000 planned requests a day per key. All Flisk products share one daily free allowance, so it can run out sooner. |
+| Flisk free AI | 40 requests a day for each person with no key, and 400 a day for everybody. With a free key, 2,000 a day per key. All Flisk products share one daily free allowance, so it can run out sooner. |
 | Simple commands | Never use the AI, so never use the allowance. |
 | Cloud hearing and images | Not used. That is why hearing and screen reading run on this Mac. |
 
@@ -53,7 +53,7 @@ Keys are saved in `~/.flisk-control/key` (Flisk) and `~/.flisk-control/claude-ke
 - No screenshots, so it cannot see pictures, or apps that hide their controls from Accessibility.
 - macOS only.
 - Not signed by Apple. The first open needs a step: open the app, then System Settings, Privacy and Security, Open Anyway.
-- Listening works only in languages downloaded for Dictation (System Settings, Keyboard, Dictation).
+- Listening needs Dictation turned on (System Settings, Keyboard, Dictation), and works only in languages downloaded there. Apple's offline speech recognition does not run while both Dictation and Siri are off.
 - It does not ask before following a link or switching a tab or checkbox, unless the name sounds risky.
 - Early: the panel, its questions, typing and clicking are tested against a small test window. Real voice and real AI models still need testing by people.
 
