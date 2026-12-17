@@ -32,6 +32,12 @@ import TalkMac
     if let words = argument("--request"), testPID != nil { start(words) }
   }
 
+  /// There is no Dock icon and no main window, so opening the app while it runs would show nothing. Show the settings instead.
+  func applicationShouldHandleReopen(_ app: NSApplication, hasVisibleWindows visible: Bool) -> Bool {
+    if !visible { openSettings() }
+    return false
+  }
+
   private func argument(_ flag: String) -> String? {
     let a = CommandLine.arguments
     return a.firstIndex(of: flag).flatMap { $0 + 1 < a.count ? a[$0 + 1] : nil }
