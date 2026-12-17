@@ -6,7 +6,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 release=false; [ "${1:-}" = "--release" ] && release=true
-version="${FLISK_CONTROL_VERSION:-0.1.0}"
+version="${FLISK_CONTROL_VERSION:-0.1.0}"; version="${version#v}"   # the release tag is v0.1.0, macOS wants 0.1.0
 app="build/Flisk Control.app"; tmp="build/bundle-tmp"
 command -v rsvg-convert >/dev/null || { echo "rsvg-convert is needed for the icon (brew install librsvg)." >&2; exit 1; }
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$tmp/AppIcon.iconset"
