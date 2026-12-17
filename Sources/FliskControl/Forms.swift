@@ -98,33 +98,67 @@ struct KeyField: NSViewRepresentable {
 
 struct KeyRow: View {
   let kind: BrainKind
+  var changed: () -> Void = {}
   @State private var saved: Bool
   @State private var problem = ""
-  init(kind: BrainKind) { self.kind = kind; _saved = State(initialValue: KeyStore.has(kind)) }
+  init(kind: BrainKind, changed: @escaping () -> Void = {}) { self.kind = kind; self.changed = changed; _saved = State(initialValue: KeyStore.has(kind)) }
 
   var body: some View {
     VStack(alignment: .leading, spacing: 6) {
       HStack {
-        KeyField(placeholder: saved ? "Key saved. Paste a new one to replace it." : kind == .flisk ? "Key, only if you want more requests" : "Paste your key") { text in
+        KeyField(placeholder: saved ? "Key saved. Paste a new one to replace it." : kind == .flisk ? "Key, only for more requests and models" : "Paste your key") { text in
           let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
           guard !t.isEmpty else { return }
           do { try KeyStore.write(kind, t); problem = "" } catch { problem = error.localizedDescription }
-          saved = KeyStore.has(kind)
+          saved = KeyStore.has(kind); changed()
         }.frame(height: 24)
-        if saved { Button("Remove") { KeyStore.clear(kind); saved = false }.buttonStyle(SecondaryButton()) }
+        if saved { Button("Remove") { KeyStore.clear(kind); saved = false; changed() }.buttonStyle(SecondaryButton()) }
       }
       if !problem.isEmpty { Text(problem).font(Theme.body(12)).foregroundColor(Theme.warn) }
-      if kind == .flisk {
-        HStack(spacing: 12) {
-          Link("Get a free Flisk key", destination: URL(string: "https://inference.flisk.si")!).font(Theme.body(12)).foregroundColor(Theme.accentInk)
-          if !saved && KeyStore.codeKeyExists {
-            Button("Use the key from Flisk Code") {
-              do { try KeyStore.useCodeKey(); saved = true; problem = "" } catch { problem = error.localizedDescription }
-            }.buttonStyle(SecondaryButton())
-          }
+      HStack(spacing: 12) {
+        if let page = kind.provider.flatMap({ URL(string: $0.keyPage) }) {
+          Link(kind == .flisk ? "Get a free Flisk key" : "Get a key", destination: page).font(Theme.body(12)).foregroundColor(Theme.accentInk)
+        }
+        if !saved && KeyStore.codeKeyExists(kind) {
+          Button("Use the key from Flisk Code") {
+            do { try KeyStore.useCodeKey(kind); saved = true; problem = ""; changed() } catch { problem = error.localizedDescription }
+          }.buttonStyle(SecondaryButton())
         }
       }
     }
+  }
+}
+
+/// Type any model name, or choose one from the list. The list grows with what the service says it has.
+struct ModelRow: View {
+  let kind: BrainKind
+  @ObservedObject var prefs: Prefs
+  /// Changes when a key is saved or removed, so the list is asked for again.
+  let keys: Int
+  @State private var found: [String] = []
+
+  private var suggested: [String] { kind == .claudeLogin ? Provider.claudeLoginModels : kind.provider?.models ?? [] }
+  private var all: [String] { suggested + found.filter { !suggested.contains($0) } }
+  private var name: Binding<String> {
+    kind == .ollama ? $prefs.ollamaModel : Binding(get: { prefs.model(kind) }, set: { prefs.setModel($0, for: kind) })
+  }
+
+  var body: some View {
+    HStack(spacing: 8) {
+      TextField("Model name", text: name).textFieldStyle(.roundedBorder).accessibilityLabel("Model name")
+      Menu("Choose") {
+        ForEach(all, id: \.self) { m in Button(m) { name.wrappedValue = m } }
+      }.fixedSize().disabled(all.isEmpty)
+    }
+    .task(id: "\(kind.rawValue) \(keys)") { await load() }
+  }
+
+  private func load() async {
+    found = []
+    if kind == .ollama { found = await Provider.list(Prefs.ollamaURL.appendingPathComponent("api/tags"), key: ""); return }
+    let key = KeyStore.read(kind)
+    guard let p = kind.provider, !key.isEmpty || kind == .openrouter, let url = URL(string: p.base + "/models") else { return }
+    found = await Provider.list(url, key: key)
   }
 }
 
@@ -157,36 +191,26 @@ struct ClaudeLoginNote: View {
 
 struct BrainForm: View {
   @ObservedObject var prefs: Prefs
+  @State private var keys = 0
   var body: some View {
     VStack(alignment: .leading, spacing: 10) {
-      ForEach(BrainKind.allCases, id: \.self) { kind in
-        Button { prefs.brain = kind } label: {
-          HStack(spacing: 8) {
-            Image(systemName: prefs.brain == kind ? "largecircle.fill.circle" : "circle")
-              .foregroundColor(prefs.brain == kind ? Theme.accentInk : Theme.muted)
-            Text(kind.title).font(Theme.body(13)).foregroundColor(Theme.ink)
-            Spacer()
-          }.contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(prefs.brain == kind ? .isSelected : [])
-      }
+      Picker("AI service", selection: $prefs.brain) {
+        ForEach(BrainKind.allCases, id: \.self) { Text($0.title).tag($0) }
+      }.pickerStyle(.menu).font(Theme.body(13)).foregroundColor(Theme.ink)
       Group {
         switch prefs.brain {
         case .flisk:
-          note("Free and ready, no key needed. A free key gives you more requests a day. Simple commands such as opening an app never use it.")
-          KeyRow(kind: .flisk)
+          note("Free and ready, no key needed. A free key gives you more requests a day and the other Flisk models. Simple commands such as opening an app never use it.")
         case .claudeLogin: ClaudeLoginNote()
-        case .claude:
-          note("Uses \(Prefs.claudeURL.absoluteString) with the model \(Prefs.claudeModel). Your key goes only there.")
-          KeyRow(kind: .claude)
+        case .claude: note("Uses \(Prefs.claudeURL.absoluteString). Your key goes only there.")
         case .ollama:
           note("Uses Ollama at \(Prefs.ollamaURL.absoluteString) on this Mac. If you type, your words and the control list stay on this Mac. When you talk, the sound goes to Flisk to become words.")
-          TextField("Model name, for example llama3.2", text: $prefs.ollamaModel).textFieldStyle(.roundedBorder)
-            .accessibilityLabel("Ollama model name")
+        default:
+          note("Uses \(prefs.brain.provider?.base ?? "") with your key, which goes only there. When a request needs the AI, your words and the text of the front window go to \(prefs.brain.provider?.title ?? "it").")
         }
+        ModelRow(kind: prefs.brain, prefs: prefs, keys: keys).id(prefs.brain)
+        if prefs.brain.provider != nil { KeyRow(kind: prefs.brain) { keys += 1 }.id(prefs.brain) }
       }
-      .padding(.leading, 22)
     }
   }
   private func note(_ s: String) -> some View {

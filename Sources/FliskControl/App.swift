@@ -85,7 +85,7 @@ import TalkMac
     }
     stopRunning()                                   // a new request stops the one in progress
     Task.detached { _ = try? await AXScreenReader().read() }    // Electron apps need a second or two to list their controls
-    if prefs.brain == .claudeLogin { MessagesBrain.warmClaude() }
+    if prefs.brain == .claudeLogin { MessagesBrain.warmClaude(model: prefs.model(.claudeLogin)) }
     let l = Listener()
     do {
       try l.start(onPartial: { [weak self] words in self?.heard = words; self?.hud.show(.listening(words)) },

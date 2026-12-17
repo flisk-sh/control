@@ -154,6 +154,30 @@ func brainTests() async {
     expect(StubURL.seen[0].request.value(forHTTPHeaderField: "x-api-key") == nil)
   }
 
+  await test("request: chat completions for the other services, and their answers are read") {
+    StubURL.seen = []
+    let b = MessagesBrain(config: BrainConfig(baseURL: URL(string: "https://api.openai.com/v1")!, model: "gpt-x", key: "K", chat: true), session: session())
+    let text = "<think>{\"steps\":[]}</think>{\"steps\":[{\"do\":\"click\",\"id\":7}]}"
+    StubURL.handler = { _, _ in (200, [:], try! JSONSerialization.data(withJSONObject: ["choices": [["message": ["role": "assistant", "content": text]]]])) }
+    equal(try await ask(b), [.click(7)])
+    let r = StubURL.seen[0].request
+    equal(r.url?.absoluteString, "https://api.openai.com/v1/chat/completions")
+    equal(r.value(forHTTPHeaderField: "authorization"), "Bearer K")
+    expect(r.value(forHTTPHeaderField: "x-api-key") == nil)
+    equal(sentJSON()["max_completion_tokens"] as? Int, 4000)
+    expect(sentJSON()["temperature"] == nil && sentJSON()["system"] == nil)
+    equal((sentJSON()["messages"] as? [[String: Any]])?.compactMap { $0["role"] as? String }, ["system", "user"])
+    StubURL.handler = { _, _ in errorReply(401, "no") }
+    let said = await errorOf { _ = try await ask(b) }
+    expect(said.hasPrefix("OpenAI did not accept the key"), said)
+  }
+
+  await test("models: ids from both list shapes, without the ones that cannot plan") {
+    equal(Provider.modelIDs(in: Data(#"{"data":[{"id":"b"},{"id":"a"},{"id":"text-embedding-3"},{"id":"whisper-1"}]}"#.utf8)), ["a", "b"])
+    equal(Provider.modelIDs(in: Data(#"{"models":[{"name":"qwen3:8b"}]}"#.utf8)), ["qwen3:8b"])
+    equal(Provider.modelIDs(in: Data("nope".utf8)), [])
+  }
+
   await test("size: a typical screen stays near 1,500 input tokens") {
     var els: [Element] = []
     for i in 1...40 { els.append(Element(id: i, role: i % 5 == 0 ? "field" : "button", label: "Label \(i)", value: i % 5 == 0 ? "typed" : "")) }
