@@ -170,6 +170,15 @@ func brainTests() async {
     StubURL.handler = { _, _ in errorReply(401, "no") }
     let said = await errorOf { _ = try await ask(b) }
     expect(said.hasPrefix("OpenAI did not accept the key"), said)
+    for status in [402, 429] {
+      StubURL.handler = { _, _ in errorReply(status, "daily quota") }
+      let out = await errorOf { _ = try await ask(b) }
+      expect(out.hasPrefix("OpenAI says too many requests, or there is no credit left"), out)
+    }
+    let a = brain(base: "https://api.anthropic.com")
+    StubURL.handler = { _, _ in errorReply(429, "rate limit") }
+    let out = await errorOf { _ = try await ask(a) }
+    expect(out.hasPrefix("Anthropic says too many requests"), out)
   }
 
   await test("models: ids from both list shapes, without the ones that cannot plan") {

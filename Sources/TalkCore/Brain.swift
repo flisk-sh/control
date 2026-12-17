@@ -254,12 +254,14 @@ public struct MessagesBrain: Brain {
   }
 
   private func failure(status: Int, body: Data) -> TalkError {
+    let service = Provider.name(of: config.baseURL.host ?? "")   // a service the person pays for, nil for Flisk
+    if let service, status == 402 || status == 429 {
+      return TalkError("\(service) says too many requests, or there is no credit left. Wait a moment, or pick another AI.")
+    }
     switch status {
     case 401, 403:
-      if let name = Provider.name(of: config.baseURL.host ?? "") { return TalkError("\(name) did not accept the key. Put a new one in under Settings.") }
+      if let name = service { return TalkError("\(name) did not accept the key. Put a new one in under Settings.") }
       return TalkError("Flisk did not accept the key. Remove it in Settings, or get a free one at https://inference.flisk.si.")
-    case 402, 429 where Provider.name(of: config.baseURL.host ?? "") != nil && config.chat:
-      return TalkError("\(Provider.name(of: config.baseURL.host ?? "") ?? "The service") says too many requests, or there is no credit left. Wait a moment, or pick another AI.")
     case 429:
       // Only used to tell the two causes apart. The upstream text itself is never shown.
       let said = errorText(body)
