@@ -181,7 +181,7 @@ struct BrainForm: View {
           note("Uses \(Prefs.claudeURL.absoluteString) with the model \(Prefs.claudeModel). Your key goes only there.")
           KeyRow(kind: .claude)
         case .ollama:
-          note("Uses Ollama at \(Prefs.ollamaURL.absoluteString) on this Mac. Your words and the control list stay on this Mac.")
+          note("Uses Ollama at \(Prefs.ollamaURL.absoluteString) on this Mac. If you type, your words and the control list stay on this Mac. When you talk, the sound goes to Flisk to become words.")
           TextField("Model name, for example llama3.2", text: $prefs.ollamaModel).textFieldStyle(.roundedBorder)
             .accessibilityLabel("Ollama model name")
         }
@@ -242,7 +242,7 @@ struct FirstRunView: View {
       privacy
     default:
       title("Try it")
-      Text("Press Control+Option+Space once and say \"open Notes\". Nothing to hold.").font(Theme.body(14)).foregroundColor(Theme.ink)
+      Text("Press Control+Option+Space once and say \"open Notes\". Nothing to hold. If that switches your keyboard language, add Command.").font(Theme.body(14)).foregroundColor(Theme.ink)
         .fixedSize(horizontal: false, vertical: true)
       Toggle(isOn: $prefs.dryRun) {
         Text("Dry run").font(Theme.body(13)).foregroundColor(Theme.ink)

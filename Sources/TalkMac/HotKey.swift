@@ -10,6 +10,7 @@ public final class HotKey {
   private let onPress: () -> Void, onStop: () -> Void
   private var ref: EventHotKeyRef?
   private var stopRef: EventHotKeyRef?
+  private var otherRef: EventHotKeyRef?
   private var handler: EventHandlerRef?
   private var monitors: [Any] = []
   private var lastEsc = Date.distantPast
@@ -28,6 +29,9 @@ public final class HotKey {
     guard RegisterEventHotKey(UInt32(kVK_Space), UInt32(controlKey | optionKey), id, GetApplicationEventTarget(), 0, &ref) == noErr else {
       stop(); return false
     }
+    // Macs with two keyboard languages often switch between them with Control+Option+Space, so Command may be added.
+    RegisterEventHotKey(UInt32(kVK_Space), UInt32(controlKey | optionKey | cmdKey), EventHotKeyID(signature: OSType(0x464C5441), id: 3),
+                        GetApplicationEventTarget(), 0, &otherRef)
     // Best effort: if another app owns this key, Esc twice and the menu still stop.
     RegisterEventHotKey(UInt32(kVK_Escape), UInt32(controlKey | optionKey), EventHotKeyID(signature: OSType(0x464C5441), id: 2),
                         GetApplicationEventTarget(), 0, &stopRef)
@@ -43,6 +47,7 @@ public final class HotKey {
   public func stop() {
     if let r = ref { UnregisterEventHotKey(r); ref = nil }
     if let r = stopRef { UnregisterEventHotKey(r); stopRef = nil }
+    if let r = otherRef { UnregisterEventHotKey(r); otherRef = nil }
     if let h = handler { RemoveEventHandler(h); handler = nil }
     for m in monitors { NSEvent.removeMonitor(m) }
     monitors = []

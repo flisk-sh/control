@@ -6,6 +6,7 @@ import NaturalLanguage
 public final class Speaker {
   private let synth = AVSpeechSynthesizer()
   public init() {}
+  public var isSpeaking: Bool { synth.isSpeaking }
 
   public func speak(_ text: String) {
     let t = text.trimmingCharacters(in: .whitespacesAndNewlines)

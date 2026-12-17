@@ -33,7 +33,11 @@ enum Keys {
 
   /// Which physical key makes this character on the current layout. The ASCII-capable layout is used so
   /// shortcuts such as cmd+c still work while a non-Latin layout is active.
+  /// The keyboard layout calls only work on the main thread on newer macOS, and steps run off it.
   static func code(for ch: Character) -> CGKeyCode? {
+    Thread.isMainThread ? lookUp(ch) : DispatchQueue.main.sync { lookUp(ch) }
+  }
+  private static func lookUp(_ ch: Character) -> CGKeyCode? {
     guard let src = TISCopyCurrentASCIICapableKeyboardLayoutInputSource()?.takeRetainedValue(),
           let raw = TISGetInputSourceProperty(src, kTISPropertyUnicodeKeyLayoutData) else { return nil }
     let data = Unmanaged<CFData>.fromOpaque(raw).takeUnretainedValue()

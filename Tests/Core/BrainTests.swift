@@ -127,7 +127,7 @@ func brainTests() async {
     equal(r.timeoutInterval, 45)
     let j = sentJSON()
     equal(j["model"] as? String, "m1")
-    equal(j["max_tokens"] as? Int, 700)
+    equal(j["max_tokens"] as? Int, 1500)
     equal(j["temperature"] as? Int, 0)
     expect(j["tools"] == nil && (j["system"] as? String ?? "").contains("{\"steps\":[...]}"))
     let user = (((j["messages"] as? [[String: Any]])?.first?["content"]) as? String) ?? ""

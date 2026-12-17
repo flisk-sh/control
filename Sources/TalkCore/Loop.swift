@@ -56,8 +56,15 @@ public actor TalkLoop {
 
   private func execute(_ request: String) async -> Ending {
     if Task.isCancelled { return .stopped }
-    guard var screen = await freshRead() else {
-      return Task.isCancelled ? .stopped : .failed("I cannot see the screen. Check that Accessibility is on.")
+    var screen: Screen
+    do { screen = try await reader.read() } catch {
+      if Task.isCancelled { return .stopped }
+      // Opening an app or an address needs no look at the screen: it works with our own window in front, or none at all.
+      let blind = Screen(app: "", bundleID: "", window: "", elements: [])
+      switch instant(request, screen: blind) {
+      case .open?, .openURL?: screen = blind
+      default: return .failed((error as? TalkError)?.message ?? "I cannot see the screen. Check that Accessibility is on.")
+      }
     }
     var st = RunState(cur: screen)
 
@@ -201,6 +208,7 @@ public actor TalkLoop {
         if instant, case .open = action { return .more(nil) }
         return instant ? .end(.failed(why)) : .more(nil)   // the model sees the failure and can try another way
       }
+      if case .type = action { st.dirty = true }   // focus and buttons may have changed: judge the next step on what is there now
       if changesScreen(action) {
         if settle > .zero { do { try await Task.sleep(for: settle) } catch { return .end(.stopped) } }
         st.dirty = true

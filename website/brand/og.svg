@@ -6,7 +6,7 @@
     <text x="80" y="122" fill="#15302a" font-size="34" font-weight="600">Flisk Control</text>
     <text x="76" y="300" fill="#15302a" font-size="104" font-weight="700" letter-spacing="-3">Say it.</text>
     <text x="76" y="418" fill="#137a52" font-size="104" font-weight="700" letter-spacing="-3">Your Mac does it.</text>
-    <text x="80" y="520" fill="#52685f" font-size="32">Free and open source. Your voice never leaves the Mac.</text>
+    <text x="80" y="520" fill="#52685f" font-size="32">Free and open source. No key, no setup, nothing to hold.</text>
   </g>
   <g transform="translate(884 60) scale(3.8)"><defs><linearGradient id="p" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d1fae5"/><stop offset="1" stop-color="#22c55e"/></linearGradient></defs>
   <rect width="64" height="64" rx="15" fill="#0b0b12"/>
