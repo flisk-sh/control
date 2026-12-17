@@ -28,6 +28,12 @@ public enum Spoken {
   private static let noWords: Set<String> = ["no", "nope", "no thanks", "cancel", "don't", "ні", "не треба", "скасуй", "нет", "не надо", "nee", "nein", "non", "stop", "never mind", "стоп", "зупинись", "досить", "хватит"]
 }
 
+/// Models often leave out "https://". Only a plain domain, with or without a path, gets it: "javascript:..." and anything with a
+/// sign-in part or a port stays as it is, and the gate refuses it.
+public func webLink(_ s: String) -> String {
+  s.range(of: #"^([A-Za-z0-9-]+\.)+[A-Za-z]{2,}([/?#]\S*)?$"#, options: .regularExpression) != nil ? "https://" + s : s
+}
+
 /// A complete simple command: nothing more needs to be said.
 public func isWholeCommand(_ heard: String) -> Bool { fixed[collapse(cleanTail(stripLead(heard))).lowercased()] != nil }
 

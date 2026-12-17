@@ -54,6 +54,8 @@ private actor Box {
     for t in ["увімкни субтитри", "thank Sam for the gift", "turn on subtitles"] { expect(!madeUp(t), t) }
   }
   await test("addresses, and spoken answers in more languages") {
+    expect(webLink("docs.new") == "https://docs.new" && webLink("flisk.si/docs?a=1") == "https://flisk.si/docs?a=1", "no scheme")
+    for t in ["javascript:alert(1)", "me@evil.test", "a:b@evil.test", "https://docs.new", "file:///etc/hosts", "evil.test:80@x.test", "docs"] { equal(webLink(t), t) }
     expect(address("maps.google.com") == "https://maps.google.com" && address("Google Maps") == nil, "address")
     expect(Spoken("Так.") == .yes && Spoken("Yes, please!") == .yes && Spoken("Ні") == .no && Spoken("click save") == .other, "answers")
   }
