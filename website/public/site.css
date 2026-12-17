@@ -71,6 +71,9 @@ section > .wide, #private > h3 { max-width: 44rem; margin-inline: auto; text-ali
 [data-mood="thinking"] { --ring: #4a7df0; }
 [data-mood="acting"] { --ring: #15302a; }
 [data-mood="asking"] { --ring: #f0a020; }
+.shot { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 22px; box-shadow: 0 30px 70px -30px rgb(19 122 82 / 0.35); }
+#install > h3 { margin-top: 36px; }
+.need { margin: 0 0 12px; color: var(--muted); }
 .table { overflow-x: auto; }
 table { width: 100%; min-width: 34rem; border-collapse: collapse; text-align: left; }
 th, td { padding: 12px 16px 12px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
@@ -92,6 +95,7 @@ footer.wrap { max-width: 62rem; margin-top: 96px; padding: 24px 0 40px; text-ali
   nav { gap: 0; justify-content: space-between; font-size: 0.94rem; }
   .hero { padding-top: 24px; }
   .mark { width: 84px; height: 84px; }
+  .shot { border-radius: 8px; }
   .try { margin-top: 44px; }
   section.wrap { padding-top: 72px; }
   footer.wrap { margin-inline: 16px; }
