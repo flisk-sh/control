@@ -60,7 +60,3 @@ Keys are saved in `~/.flisk-control/key` (Flisk) and `~/.flisk-control/claude-ke
 - Hearing needs the internet. Words take about one to three seconds after you stop talking, sometimes more.
 - It does not ask before following a link or switching a tab or checkbox, unless the name sounds risky.
 - Early: the panel, its questions, typing and clicking are tested against a small test window. Real voice and real AI models still need testing by people.
-
-## Thanks
-
-Thanks to Freefall, which inspired this. See NOTICE.md.

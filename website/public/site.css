@@ -112,13 +112,6 @@ kbd.space { justify-content: flex-end; align-items: center; }
 #browser .lede { color: #2c443b; }
 .shot { width: 100%; margin-top: 56px; border-radius: 16px; box-shadow: 0 40px 90px -10px rgb(3 40 32 / 0.55); }
 
-.table { margin-top: 48px; overflow-x: auto; }
-table { width: 100%; min-width: 620px; border-collapse: collapse; }
-th, td { width: 36%; padding: 17px 24px 17px 0; border-top: 1px solid var(--line); font-weight: 450; text-align: left; vertical-align: top; }
-thead th { border: 0; font-size: 1.1875rem; font-weight: 620; }
-tbody th { width: 28%; color: var(--soft); }
-tbody tr:first-child td { font-weight: 620; }
-
 .faq { display: grid; grid-template-columns: minmax(0, 0.6fr) minmax(0, 1fr); gap: 40px; }
 details { border-top: 1px solid var(--line); }
 summary { display: flex; justify-content: space-between; gap: 24px; padding: 20px 0; font-size: 1.125rem; font-weight: 560; letter-spacing: -0.01em; list-style: none; cursor: pointer; }
