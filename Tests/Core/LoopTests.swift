@@ -216,8 +216,8 @@ func loopTests() async {
     expect(r.brainSaw[1].screen.bundleID == "com.bank.app")
   }
   await test("an instant open that fails goes to the model") {
-    let r = Rig(); r.runFails = [0: "I could not find an app called \"youtube\"."]; r.batches = [[.openURL("https://youtube.com"), .done("Opened.")]]
-    await r.loop().handle("open youtube")
+    let r = Rig(); r.runFails = [0: "I could not find an app called \"vimeo\"."]; r.batches = [[.openURL("https://vimeo.com"), .done("Opened.")]]
+    await r.loop().handle("open vimeo")
     equal(r.brainSaw.count, 1); equal(r.events.last, .finished("Opened."))
   }
   await test("cancel in the middle of a batch: nothing runs after, stopped once") {

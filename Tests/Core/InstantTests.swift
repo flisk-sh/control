@@ -96,7 +96,7 @@ func instantTests() async {
     equal(instant("click", screen: screen), nil)
   }
   await test("unsure things go to the model") {
-    for heard in ["", "   ", "write an email to Sam", "scroll down and click send", "what time is it", "go to flisk.sh",
+    for heard in ["", "   ", "write an email to Sam", "scroll down and click send", "what time is it", "go to the shop",
                   "undo that and redo it", "copy the first line", "paste into the subject", "close all tabs"] {
       if instant(heard, screen: screen) != nil { expect(false, heard) }
     }

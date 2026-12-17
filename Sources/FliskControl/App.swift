@@ -97,7 +97,8 @@ import TalkMac
     hud.askText { [weak self] words in self?.start(words) }
   }
 
-  private func start(_ words: String, spoken: Bool = false) {
+  private func start(_ said: String, spoken: Bool = false) {
+    let words = tidySpeech(said)
     bySpeech = spoken
     if Date().timeIntervalSince(talkedAt) > 300 { talk = [] }
     let before = talk; talkedAt = Date()
