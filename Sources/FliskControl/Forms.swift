@@ -140,7 +140,7 @@ struct ModelRow: View {
   private var suggested: [String] { kind == .claudeLogin ? Provider.claudeLoginModels : kind.provider?.models ?? [] }
   private var all: [String] { suggested + found.filter { !suggested.contains($0) } }
   private var name: Binding<String> {
-    kind == .ollama ? $prefs.ollamaModel : Binding(get: { prefs.model(kind) }, set: { prefs.setModel($0, for: kind) })
+    kind == .ollama ? $prefs.ollamaModel : Binding(get: { prefs.typed(kind) }, set: { prefs.setModel($0, for: kind) })
   }
 
   var body: some View {
@@ -155,6 +155,8 @@ struct ModelRow: View {
 
   private func load() async {
     found = []
+    try? await Task.sleep(nanoseconds: 800_000_000)   // not for every letter of a key being typed
+    if Task.isCancelled || kind == .flisk { return }   // Flisk's own list also names models that cannot plan
     if kind == .ollama { found = await Provider.list(Prefs.ollamaURL.appendingPathComponent("api/tags"), key: ""); return }
     let key = KeyStore.read(kind)
     guard let p = kind.provider, !key.isEmpty || kind == .openrouter, let url = URL(string: p.base + "/models") else { return }
@@ -209,7 +211,13 @@ struct BrainForm: View {
           note("Uses \(prefs.brain.provider?.base ?? "") with your key, which goes only there. When a request needs the AI, your words and the text of the front window go to \(prefs.brain.provider?.title ?? "it").")
         }
         ModelRow(kind: prefs.brain, prefs: prefs, keys: keys).id(prefs.brain)
-        if prefs.brain.provider != nil { KeyRow(kind: prefs.brain) { keys += 1 }.id(prefs.brain) }
+        if prefs.brain.provider != nil {
+          KeyRow(kind: prefs.brain) {
+            // Without its key, the other Flisk models cannot be asked: go back to the free one.
+            if prefs.brain == .flisk && !KeyStore.has(.flisk) { prefs.setModel(BrainConfig.fliskModel, for: .flisk) }
+            keys += 1
+          }.id(prefs.brain)
+        }
       }
     }
   }

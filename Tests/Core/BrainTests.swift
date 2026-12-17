@@ -181,6 +181,24 @@ func brainTests() async {
     expect(out.hasPrefix("Anthropic says too many requests"), out)
   }
 
+  await test("chat: OpenCode gets a session, and a cut-off or failed answer says so") {
+    StubURL.seen = []
+    let b = MessagesBrain(config: BrainConfig(baseURL: URL(string: "https://opencode.ai/zen/go/v1")!, model: "m", key: "K", chat: true), session: session())
+    func answer(_ o: [String: Any]) { StubURL.handler = { _, _ in (200, [:], try! JSONSerialization.data(withJSONObject: o)) } }
+    answer(["error": ["message": "boom"]])
+    var said = await errorOf { _ = try await ask(b) }
+    expect(said.hasPrefix("OpenCode Go could not answer"), said)
+    expect(StubURL.seen[0].request.value(forHTTPHeaderField: "x-opencode-session")?.isEmpty == false)
+    equal(StubURL.seen[0].request.value(forHTTPHeaderField: "user-agent"), "flisk-control/1.0")
+    answer(["choices": [["message": ["content": "{\"steps\":[{\"do\":"], "finish_reason": "length"]]])
+    said = await errorOf { _ = try await ask(b) }
+    expect(said.hasPrefix("The model ran out of room"), said)
+    let flisk = MessagesBrain(config: BrainConfig(baseURL: URL(string: "https://inference.flisk.si/v1")!, model: "flisk-wolf-chat", key: "K", chat: true), session: session())
+    StubURL.handler = { _, _ in errorReply(429, "daily limit used up") }
+    said = await errorOf { _ = try await ask(flisk) }
+    expect(said.hasPrefix("Today's free requests for flisk-wolf-chat"), said)
+  }
+
   await test("models: ids from both list shapes, without the ones that cannot plan") {
     equal(Provider.modelIDs(in: Data(#"{"data":[{"id":"b"},{"id":"a"},{"id":"text-embedding-3"},{"id":"whisper-1"}]}"#.utf8)), ["a", "b"])
     equal(Provider.modelIDs(in: Data(#"{"models":[{"name":"qwen3:8b"}]}"#.utf8)), ["qwen3:8b"])
