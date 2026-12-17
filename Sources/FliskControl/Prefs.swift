@@ -3,26 +3,35 @@ import Foundation
 import TalkCore
 
 enum BrainKind: String, CaseIterable {
-  case flisk, claudeLogin, claude, ollama
+  case flisk, claudeLogin, claude, openai, openrouter, zen, go, fireworks, bedrock, ollama
+  /// The service behind it, or nil for the two that are programs on this Mac.
+  var provider: Provider? {
+    switch self {
+    case .flisk: return .flisk
+    case .claude: return .claude
+    case .claudeLogin, .ollama: return nil
+    default: return Provider.keyed.first { $0.id == rawValue }
+    }
+  }
   var title: String {
     switch self {
     case .flisk: return "Flisk free AI"
     case .claudeLogin: return "Claude, signed in on this Mac"
     case .claude: return "Claude, with an API key"
     case .ollama: return "On this Mac, with Ollama"
+    default: return (provider?.title ?? rawValue) + ", with your key"
     }
   }
 }
 
 enum KeyStore {
   static let dir = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".flisk-control")
-  static let codeKey = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".flisk-code/key")
 
   static func url(_ kind: BrainKind) -> URL? {
     switch kind {
     case .flisk: return dir.appendingPathComponent("key")
-    case .claude: return dir.appendingPathComponent("claude-key")
     case .claudeLogin, .ollama: return nil
+    default: return dir.appendingPathComponent(kind.rawValue + "-key")
     }
   }
   static func read(_ kind: BrainKind) -> String {
@@ -31,7 +40,11 @@ enum KeyStore {
   }
   static func has(_ kind: BrainKind) -> Bool { !read(kind).isEmpty }
   /// Only checks that the file is there. It is read when the person presses the button.
-  static var codeKeyExists: Bool { FileManager.default.fileExists(atPath: codeKey.path) }
+  static func codeKey(for kind: BrainKind) -> URL? {
+    let name: String? = kind == .flisk ? "key" : kind == .fireworks ? "nexus-key" : kind == .go ? "opencode-key" : nil
+    return name.map { FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".flisk-code/\($0)") }
+  }
+  static func codeKeyExists(_ kind: BrainKind) -> Bool { codeKey(for: kind).map { FileManager.default.fileExists(atPath: $0.path) } ?? false }
 
   /// Folder 0700 and file 0600 from the first byte: the file is created with that mode, never widened later.
   static func write(_ kind: BrainKind, _ value: String) throws {
@@ -48,17 +61,16 @@ enum KeyStore {
   /// There is no delete here: an empty file means no key.
   static func clear(_ kind: BrainKind) { try? write(kind, "") }
 
-  static func useCodeKey() throws {
-    guard let s = try? String(contentsOf: codeKey, encoding: .utf8), !s.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+  static func useCodeKey(_ kind: BrainKind) throws {
+    guard let u = codeKey(for: kind), let s = try? String(contentsOf: u, encoding: .utf8), !s.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     else { throw TalkError("The Flisk Code key could not be read.") }
-    try write(.flisk, s)
+    try write(kind, s)
   }
 }
 
 @MainActor final class Prefs: ObservableObject {
   static let shared = Prefs()
   static let claudeURL = URL(string: "https://api.anthropic.com")!
-  static let claudeModel = "claude-haiku-5-5"
   static let ollamaURL = URL(string: "http://127.0.0.1:11434")!
   private let d = UserDefaults.standard
 
@@ -76,22 +88,41 @@ enum KeyStore {
     firstRunDone = d.bool(forKey: "firstRunDone")
   }
 
+  /// The model picked for a brain, or its usual one. Empty when the person has to pick.
+  func model(_ kind: BrainKind) -> String {
+    let saved = d.string(forKey: "model.\(kind.rawValue)")?.trimmingCharacters(in: .whitespaces) ?? ""
+    if !saved.isEmpty { return saved }
+    return (kind == .claudeLogin ? Provider.claudeLoginModels : kind.provider?.models ?? []).first ?? ""
+  }
+  func setModel(_ value: String, for kind: BrainKind) { d.set(value, forKey: "model.\(kind.rawValue)"); objectWillChange.send() }
+
   /// Reads only the key of the chosen brain. Failure text is plain and says what to do.
   func config() -> Result<BrainConfig, TalkError> {
+    let model = model(brain)
     switch brain {
     case .flisk:
       let key = KeyStore.read(.flisk)
+      let agent = model == BrainConfig.fliskModel
       // No key: the free AI still works, with a smaller share a day.
-      return .success(BrainConfig(baseURL: key.isEmpty ? BrainConfig.fliskGuestURL : BrainConfig.fliskBaseURL, model: BrainConfig.fliskModel, key: key))
-    case .claudeLogin: return .success(.claudeLogin)
+      if key.isEmpty && agent { return .success(BrainConfig(baseURL: BrainConfig.fliskGuestURL, model: model, key: "")) }
+      if key.isEmpty { return .failure(TalkError("\(model) needs a free Flisk key. Add one in Settings, or pick \(BrainConfig.fliskModel).")) }
+      // Only the agent model takes Anthropic Messages; the others are chosen over chat completions.
+      return .success(BrainConfig(baseURL: agent ? BrainConfig.fliskBaseURL : URL(string: Provider.flisk.base)!, model: model, key: key, chat: !agent))
+    case .claudeLogin: return .success(.claudeLogin(model: model))
     case .claude:
       let key = KeyStore.read(.claude)
       if key.isEmpty { return .failure(TalkError("Add your Claude key in Settings to use Claude. Simple commands still work.")) }
-      return .success(BrainConfig(baseURL: Prefs.claudeURL, model: Prefs.claudeModel, key: key))
+      return .success(BrainConfig(baseURL: Prefs.claudeURL, model: model, key: key))
     case .ollama:
       let model = ollamaModel.trimmingCharacters(in: .whitespaces)
-      if model.isEmpty { return .failure(TalkError("Type the Ollama model name in Settings. Simple commands still work.")) }
+      if model.isEmpty { return .failure(TalkError("Pick the Ollama model in Settings. Simple commands still work.")) }
       return .success(BrainConfig(baseURL: Prefs.ollamaURL, model: model, key: ""))
+    default:
+      let key = KeyStore.read(brain)
+      guard let p = brain.provider, let base = URL(string: p.base) else { return .failure(TalkError("Pick an AI in Settings.")) }
+      if key.isEmpty { return .failure(TalkError("Add your \(p.title) key in Settings. Simple commands still work.")) }
+      if model.isEmpty { return .failure(TalkError("Pick the \(p.title) model in Settings. Simple commands still work.")) }
+      return .success(BrainConfig(baseURL: base, model: model, key: key, chat: true))
     }
   }
 }

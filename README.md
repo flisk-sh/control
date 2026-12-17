@@ -24,7 +24,7 @@ The app that `bundle.sh` builds does not take these flags. Flags: `--target-pid 
 ## First run
 
 1. Open the app. A window asks for Accessibility and Microphone. Each tick turns on by itself.
-2. The free Flisk AI is on, with no key. Change it here if you like: the Claude you are already signed in to on this Mac (no key), Claude with an API key, or Ollama on this Mac.
+2. The free Flisk AI is on, with no key. Change it here if you like: the Claude you are already signed in to on this Mac (no key), Claude with an API key, OpenAI, OpenRouter, OpenCode Zen, OpenCode Go, Nexus (Fireworks) or Amazon Bedrock with your own key, or Ollama on this Mac. Each has a model box: type a name or choose from the list the service gives.
 3. Try it. Press Control+Option+Space once (add Command if your Mac switches keyboard language with those keys) and say something. It starts when you pause. It really happens, and risky steps ask first. Turn on dry run if you only want to see what it would do.
 
 Press the same keys again before you say anything to type instead. "Type a request..." in the menu does the same.
@@ -41,7 +41,7 @@ Press Esc twice, or Control+Option+Esc, or choose Stop in the menu, to stop ever
 
 When you talk, the sound of your words goes to Flisk, where a speech model turns it into text. Flisk does not keep the sound. Silence is not sent, and typing sends no sound. No picture of your screen is taken. When a request needs the AI, Flisk Control sends your words and the names and text of the controls in the front window to the AI in use: Flisk's free AI, unless you pick another. The free Flisk AI can include outside free model providers, so do not use it with private windows open. Fields that macOS marks as password fields are never read. Fields named like a password, code or card are hidden too, and terminals, settings and password managers are read by control names only.
 
-Keys are saved in `~/.flisk-control/key` (Flisk) and `~/.flisk-control/claude-key` (Claude). The folder is 0700 and the files are 0600. A key is only sent to the provider it belongs to. Ollama needs no key. "Claude, signed in on this Mac" runs your own Claude Code with no tools and none of your settings, only to plan the steps. It never reads your sign-in, and requests count towards your plan.
+Keys are saved in `~/.flisk-control/key` (Flisk) and `~/.flisk-control/claude-key` (Claude), and `~/.flisk-control/<service>-key` for the others. The folder is 0700 and the files are 0600. A key is only sent to the provider it belongs to. Ollama needs no key. "Claude, signed in on this Mac" runs your own Claude Code with no tools and none of your settings, only to plan the steps. It never reads your sign-in, and requests count towards your plan.
 
 ## Limits
 

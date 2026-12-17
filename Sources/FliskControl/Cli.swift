@@ -44,7 +44,7 @@ func runCLI(_ args: [String]) -> Never {
     key = s.trimmingCharacters(in: .whitespacesAndNewlines)
   }
   if base == BrainConfig.fliskBaseURL && key.isEmpty { base = BrainConfig.fliskGuestURL }
-  let config = BrainConfig(baseURL: base, model: value("--model") ?? BrainConfig.fliskModel, key: key)
+  let config = BrainConfig(baseURL: base, model: value("--model") ?? BrainConfig.fliskModel, key: key, chat: args.contains("--chat"))
   let pid = value("--target-pid").flatMap { Int32($0) }
 
   let ax = AXScreenReader(targetPID: pid)
