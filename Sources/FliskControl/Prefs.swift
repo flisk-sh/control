@@ -3,11 +3,12 @@ import Foundation
 import TalkCore
 
 enum BrainKind: String, CaseIterable {
-  case flisk, claude, ollama
+  case flisk, claudeLogin, claude, ollama
   var title: String {
     switch self {
     case .flisk: return "Flisk free AI"
-    case .claude: return "Claude, with your own key"
+    case .claudeLogin: return "Claude, signed in on this Mac"
+    case .claude: return "Claude, with an API key"
     case .ollama: return "On this Mac, with Ollama"
     }
   }
@@ -21,7 +22,7 @@ enum KeyStore {
     switch kind {
     case .flisk: return dir.appendingPathComponent("key")
     case .claude: return dir.appendingPathComponent("claude-key")
-    case .ollama: return nil
+    case .claudeLogin, .ollama: return nil
     }
   }
   static func read(_ kind: BrainKind) -> String {
@@ -82,6 +83,7 @@ enum KeyStore {
       let key = KeyStore.read(.flisk)
       // No key: the free AI still works, with a smaller share a day.
       return .success(BrainConfig(baseURL: key.isEmpty ? BrainConfig.fliskGuestURL : BrainConfig.fliskBaseURL, model: BrainConfig.fliskModel, key: key))
+    case .claudeLogin: return .success(.claudeLogin)
     case .claude:
       let key = KeyStore.read(.claude)
       if key.isEmpty { return .failure(TalkError("Add your Claude key in Settings to use Claude. Simple commands still work.")) }

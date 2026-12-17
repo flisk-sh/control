@@ -234,7 +234,7 @@ func brainTests() async {
     expect(a.contains("https://inference.flisk.si") && a.contains("key"), a)
     StubURL.handler = { _, _ in errorReply(429, "this key's daily limit of 20 agent requests is used up; it resets at 00:00 UTC") }
     let d = await errorOf { _ = try await ask(b) }
-    expect(d.contains("free AI requests are used up") && d.contains("own Claude key") && d.contains("local model"), d)
+    expect(d.contains("free AI requests are used up") && d.contains("your own Claude") && d.contains("local model"), d)
     StubURL.handler = { _, _ in errorReply(429, "rate limit: 60 requests per minute") }
     let f = await errorOf { _ = try await ask(b) }
     expect(f.contains("too fast") && !f.contains("allowance"), f)

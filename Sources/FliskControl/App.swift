@@ -10,6 +10,9 @@ import TalkMac
   private let speaker = Speaker()
   private var hotKey: HotKey?
   private var listener: Listener?
+  private var answering: Listener?   // hears yes or no while a question is open
+  private var bySpeech = false       // this request was spoken, so its questions can be answered by voice
+  private var talk: [Talk] = [], talkedAt = Date.distantPast   // this conversation, forgotten after five quiet minutes
   private var running: Task<Void, Never>?
   private var item: NSStatusItem!
   private let statusLine = NSMenuItem(title: "Ready", action: nil, keyEquivalent: "")
@@ -27,6 +30,12 @@ import TalkMac
     startHotKey()
     // For scripts/e2e.sh: --target-pid N --request "words" runs one request against the test app, with every question asked.
     if let words = argument("--request"), testPID != nil { start(words) }
+  }
+
+  /// There is no Dock icon and no main window, so opening the app while it runs would show nothing. Show the settings instead.
+  func applicationShouldHandleReopen(_ app: NSApplication, hasVisibleWindows visible: Bool) -> Bool {
+    if !visible { openSettings() }
+    return false
   }
 
   private func argument(_ flag: String) -> String? {
@@ -53,15 +62,16 @@ import TalkMac
     if listener != nil {
       let words = heard
       stopRunning()
-      if words.isEmpty { typeRequest() } else { start(words) }
+      if words.isEmpty { typeRequest() } else { start(words, spoken: true) }
       return
     }
     stopRunning()                                   // a new request stops the one in progress
     Task.detached { _ = try? await AXScreenReader().read() }    // Electron apps need a second or two to list their controls
+    if prefs.brain == .claudeLogin { MessagesBrain.warmClaude() }
     let l = Listener()
     do {
       try l.start(onPartial: { [weak self] words in self?.heard = words; self?.hud.show(.listening(words)) },
-                  onTurn: { [weak self] words in self?.listener = nil; self?.start(words) },
+                  onTurn: { [weak self] words in self?.listener = nil; self?.start(words, spoken: true) },
                   onDeaf: { [weak self] why in self?.listener = nil; self?.deaf(why) })
       listener = l; heard = ""
       hud.show(.listening(""))
@@ -86,25 +96,51 @@ import TalkMac
     hud.askText { [weak self] words in self?.start(words) }
   }
 
-  private func start(_ words: String) {
+  private func start(_ words: String, spoken: Bool = false) {
+    bySpeech = spoken
+    if Date().timeIntervalSince(talkedAt) > 300 { talk = [] }
+    let before = talk; talkedAt = Date()
+    talk = talk.suffix(4) + [Talk(said: words, outcome: "not finished")]
     hud.show(.thinking)
     status("Working")
     let mine = generation
     running = Task { [weak self] in
-      await self?.run(words, generation: mine)
+      await self?.run(words, before: before, generation: mine)
       if self?.generation == mine { self?.status("Ready") }
     }
   }
 
-  private func run(_ heard: String, generation mine: Int) async {
+  /// The question on screen, which can also be answered by voice. Other words are a new request, and the question is then a no.
+  private func ask(_ q: String, _ mine: Int) async -> Bool {
+    guard generation == mine else { return false }
+    if bySpeech { hearAnswer(mine) }
+    let yes = await hud.confirm(q)
+    answering?.cancel(); answering = nil
+    return yes
+  }
+  private func hearAnswer(_ mine: Int) {
+    let l = Listener()
+    try? l.start(onPartial: { _ in }, onTurn: { [weak self] words in
+      guard let self, self.generation == mine else { return }
+      self.answering = nil
+      switch Spoken(words) {
+      case .yes: self.hud.answer(true)
+      case .no: self.hud.answer(false)
+      case .other: self.stopRunning(); self.start(words, spoken: true)
+      }
+    }, onDeaf: { [weak self] _ in self?.answering = nil })
+    answering = l
+  }
+
+  private func run(_ heard: String, before: [Talk], generation mine: Int) async {
     lastSaid = ""
     let dry = prefs.dryRun
     let ax = AXScreenReader(targetPID: testPID)
     let reader = RecordingReader(ax)
     let hud = self.hud
     let loop = TalkLoop(
-      reader: reader, runner: MacActionRunner(reader: ax), brain: ChosenBrain(config: prefs.config()), dryRun: dry,
-      confirm: { q in await hud.confirm(q) },
+      reader: reader, runner: MacActionRunner(reader: ax), brain: ChosenBrain(config: prefs.config(), before: before), dryRun: dry,
+      confirm: { [weak self] q in await self?.ask(q, mine) ?? false },
       onEvent: { [weak self] e in
         // Events come from the loop's task; hop to the main thread in order.
         // The place is looked up now, while the ids still belong to the latest read.
@@ -121,6 +157,10 @@ import TalkMac
   }
 
   private func event(_ e: TalkEvent, dry: Bool, screen: Screen?, spot: CGRect?) {
+    switch e {
+    case .said(let t), .finished(let t), .failed(let t): if !talk.isEmpty { talk[talk.count - 1].outcome = t }; talkedAt = Date()
+    default: break
+    }
     defer { if let spot { hud.companion.fly(to: spot) } }
     switch e {
     case .asking: break                                        // confirm() shows the question
@@ -144,6 +184,7 @@ import TalkMac
     generation += 1
     running?.cancel(); running = nil
     listener?.cancel(); listener = nil
+    answering?.cancel(); answering = nil
     speaker.stop()
     hud.answer(false)
   }

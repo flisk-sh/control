@@ -11,6 +11,8 @@ public struct BrainConfig: Sendable, Equatable {
   public static let fliskModel = "flisk-wolf-agent"
   /// Flisk's free AI with no key: a small share a day for each person. A person's own free key raises it.
   public static let fliskGuestURL = URL(string: "https://inference.flisk.si/v1/guest")!
+  /// The Claude signed in on this Mac (ClaudeLogin.swift). Nothing is ever sent to this address.
+  public static let claudeLogin = BrainConfig(baseURL: URL(string: "claude-login://this-mac")!, model: "haiku", key: "")
 }
 
 // MARK: - The screen as text
@@ -99,6 +101,18 @@ Steps: click(id), type(text, id), press(key such as return or cmd+t), scroll(dir
 Example. Request: write Sam and send. Screen has [3] field "To" and [7] button "Send".
 {"steps":[{"do":"type","text":"Sam","id":3},{"do":"click","id":7},{"do":"done","text":"Sent."}]}
 """
+/// Claude is more careful than the free model: it waited for an address, and said done before the last step.
+private let claudePrompt = systemPrompt + """
+
+- Fill every field the request gives a value for. "Write hello to Sam" means Sam in the To field and hello in the message. A name is enough, never ask for an address.
+- When the next step needs a screen you cannot see yet, end with the step that opens it and leave out done. You get the new screen and go on.
+- Do every part of the request. After the first part, go on with the next one.
+- Go straight to the result with open_url when you know the address. A route is https://www.google.com/maps/dir/Paris/Lyon and a search is https://www.google.com/search?q=words
+- If the request answers your question or adds to an earlier one that is not finished, do both together.
+- Speech is turned into text by a machine. Read a word that makes no sense as the word it sounds like, such as a place name.
+- Never sign in or create an account unless the person asks for it.
+- Keep the done text under ten words.
+"""
 
 private func describe(_ a: Action) -> String {
   func short(_ s: String, _ n: Int = 40) -> String { tidy(s, n) }
@@ -114,8 +128,19 @@ private func describe(_ a: Action) -> String {
   }
 }
 
-func userMessage(request: String, screen: Screen, history: [Step]) -> String {
-  var s = "Request: " + tidyRequest(request) + "\n\n<screen>\n" + renderScreen(screen) + "</screen>"
+/// What was said before in the same conversation, and how it ended.
+public struct Talk: Sendable {
+  public let said: String; public var outcome: String
+  public init(said: String, outcome: String) { self.said = said; self.outcome = outcome }
+}
+
+func userMessage(request: String, screen: Screen, history: [Step], before: [Talk] = []) -> String {
+  var s = ""
+  if !before.isEmpty {
+    s = "Earlier in this conversation, oldest first. It shows what the person means now:\n"
+      + before.suffix(4).map { "- Person: \(tidy($0.said, 200))\n  Result: \(tidy($0.outcome, 200))" }.joined(separator: "\n") + "\n\n"
+  }
+  s += "Request: " + tidyRequest(request) + "\n\n<screen>\n" + renderScreen(screen) + "</screen>"
   let recent = history.suffix(maxHistory)
   if !recent.isEmpty {
     s += "\n\nSteps done so far:\n" + recent.map { "- \(describe($0.action)): \(tidy($0.result, 80))" }.joined(separator: "\n")
@@ -133,17 +158,24 @@ private func tidyRequest(_ r: String) -> String {
 
 public struct MessagesBrain: Brain {
   private let config: BrainConfig
-  private let session: URLSession
-  public init(config: BrainConfig, session: URLSession = .shared) { self.config = config; self.session = session }
+  private let session: URLSession, before: [Talk]
+  public init(config: BrainConfig, before: [Talk] = [], session: URLSession = .shared) { self.config = config; self.before = before; self.session = session }
+
+  /// Gets the signed-in Claude ready while the person is still talking.
+  public static func warmClaude() { DispatchQueue.global().async { ClaudeLogin.shared.warm(system: claudePrompt) } }
 
   public func next(request: String, screen: Screen, history: [Step]) async throws -> [Action] {
+    if config == .claudeLogin {
+      let text = try await ClaudeLogin.shared.ask(userMessage(request: request, screen: screen, history: history, before: before), system: claudePrompt)
+      return try actions(from: JSONSerialization.data(withJSONObject: ["content": [["type": "text", "text": text]]]), screen: screen)
+    }
     let url = try endpoint()
     let body: [String: Any] = [
       "model": config.model,
       "max_tokens": 700,
       "temperature": 0,
       "system": systemPrompt,
-      "messages": [["role": "user", "content": userMessage(request: request, screen: screen, history: history)]],
+      "messages": [["role": "user", "content": userMessage(request: request, screen: screen, history: history, before: before)]],
     ]
     var req = URLRequest(url: url, timeoutInterval: 45)
     req.httpMethod = "POST"
@@ -209,14 +241,14 @@ public struct MessagesBrain: Brain {
       // Only used to tell the two causes apart. The upstream text itself is never shown.
       let said = errorText(body)
       if said.contains("daily") || said.contains("used up") || said.contains("quota") || said.contains("credit") {
-        return TalkError("Today's free AI requests are used up. They start again tomorrow. For more now, add a free key from https://inference.flisk.si, your own Claude key, or a local model.")
+        return TalkError("Today's free AI requests are used up. They start again tomorrow. For more now, add a free key from https://inference.flisk.si, your own Claude, or a local model.")
       }
       if said.contains("minute") || said.contains("too fast") || said.contains("rate limit") {
-        return TalkError("That was too fast. Wait a minute and try again. You can also use your own Claude key or a local model.")
+        return TalkError("That was too fast. Wait a minute and try again. You can also use your own Claude or a local model.")
       }
-      return TalkError("There are too many requests, or today's free allowance is used up. Wait a while, or use your own Claude key or a local model.")
+      return TalkError("There are too many requests, or today's free allowance is used up. Wait a while, or use your own Claude or a local model.")
     case 500...599:
-      return TalkError("The model service is having trouble (error \(status)). Try again in a minute, or use your own Claude key or a local model.")
+      return TalkError("The model service is having trouble (error \(status)). Try again in a minute, or use your own Claude or a local model.")
     default:
       return TalkError("The model service refused the request (error \(status)). Check the address and the model name.")
     }

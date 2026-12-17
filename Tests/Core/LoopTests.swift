@@ -67,6 +67,14 @@ func loopTests() async {
     equal(r.ran, [.scroll(.down)]); equal(r.brainSaw.count, 0); equal(r.reads, 1)
     equal(r.events, [.acting(.scroll(.down)), .finished("Scrolled down.")])
   }
+  await test("a done that comes right after opening something is checked once on the new screen") {
+    let r = Rig(); r.batches = [[.openURL("https://maps.test"), .done("Opened.")], [.scroll(.down), .done("Route found.")]]
+    await r.loop().handle("open the map and find a route")
+    equal(r.ran, [.openURL("https://maps.test"), .scroll(.down)]); equal(r.events.last, .finished("Route found."))
+    let one = Rig(); one.batches = [[.openURL("https://maps.test"), .done("Opened.")]]
+    await one.loop().handle("show me the city map")
+    equal(one.brainSaw.count, 1)
+  }
   await test("instant click on a risky label asks, then runs only on yes") {
     let r = Rig()
     await r.loop().handle("click send")

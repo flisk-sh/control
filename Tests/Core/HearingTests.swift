@@ -30,7 +30,7 @@ private actor Box {
     equal(a.out, ["~click", "~click sort", "click sort"])
   }
   await test("words show while the person talks") {
-    let a = await play([quiet, sound(3, 4000), quiet]) { ["open", "open git", "open github"][min($0, 3) - 1] }
+    let a = await play([quiet, sound(6, 4000), quiet]) { ["open", "open git", "open github"][min($0, 3) - 1] }
     expect(a.out.first == "~open" && a.out.last == "open github" && a.out.count >= 4, "\(a.out)")
   }
   await test("silence and clicks are never sent") {
@@ -48,6 +48,14 @@ private actor Box {
     equal(a.out, ["deaf limit"])
     let b = await play([[Int16](repeating: 0, count: 64_000)]) { _ in "x" }
     expect(b.out.first?.contains("gives no sound") == true, "\(b.out)")
+  }
+  await test("film credits and lone thanks are not requests") {
+    for t in ["Субтитры создавал DimaTorzok", "Thank you for watching!", "Thank you.", "Дякую за перегляд!"] { expect(madeUp(t), t) }
+    for t in ["увімкни субтитри", "thank Sam for the gift", "turn on subtitles"] { expect(!madeUp(t), t) }
+  }
+  await test("addresses, and spoken answers in more languages") {
+    expect(address("maps.google.com") == "https://maps.google.com" && address("Google Maps") == nil, "address")
+    expect(Spoken("Так.") == .yes && Spoken("Yes, please!") == .yes && Spoken("Ні") == .no && Spoken("click save") == .other, "answers")
   }
   await test("the sound is a plain WAV") {
     let d = wav([1, -2, 3])

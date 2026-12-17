@@ -23,7 +23,7 @@ Flags: `--target-pid N`, `--dry-run`, `--base-url URL`, `--model M`, `--key-file
 ## First run
 
 1. Open the app. A window asks for Accessibility and Microphone. Each tick turns on by itself.
-2. The free Flisk AI is on, with no key. Change it here if you like: Claude with your own key, or Ollama on this Mac.
+2. The free Flisk AI is on, with no key. Change it here if you like: the Claude you are already signed in to on this Mac (no key), Claude with an API key, or Ollama on this Mac.
 3. Try it. Press Control+Option+Space once and say something. It starts when you pause. It really happens, and risky steps ask first. Turn on dry run if you only want to see what it would do.
 
 Press the same keys again before you say anything to type instead. "Type a request..." in the menu does the same.
@@ -32,20 +32,22 @@ While it works, the Flisk bolt flies to the control it is about to use. Its ring
 
 It asks before risky actions, and before pressing any button you did not name and it does not know to be harmless. No answer means no.
 
+You can answer its questions with the buttons or by voice ("yes", "no"). Saying something else drops the question and starts that instead. It remembers the last few requests, so "and add a stop in Lyon" works.
+
 Press Esc twice, or Control+Option+Esc, or choose Stop in the menu, to stop everything, including the voice. Esc twice does not work while a password field has the keyboard; the other two do.
 
 ## What leaves this Mac
 
 When you talk, the sound of your words goes to Flisk, where a speech model turns it into text. Flisk does not keep the sound. Silence is not sent, and typing sends no sound. No picture of your screen is taken. When a request needs the AI, Flisk Control sends your words and the names and text of the controls in the front window to the AI in use: Flisk's free AI, unless you pick another. The free Flisk AI can include outside free model providers, so do not use it with private windows open. Fields that macOS marks as password fields are never read. Fields named like a password, code or card are hidden too, and terminals, settings and password managers are read by control names only.
 
-Keys are saved in `~/.flisk-control/key` (Flisk) and `~/.flisk-control/claude-key` (Claude). The folder is 0700 and the files are 0600. A key is only sent to the provider it belongs to. Ollama needs no key.
+Keys are saved in `~/.flisk-control/key` (Flisk) and `~/.flisk-control/claude-key` (Claude). The folder is 0700 and the files are 0600. A key is only sent to the provider it belongs to. Ollama needs no key. "Claude, signed in on this Mac" runs your own Claude Code with no tools and none of your settings, only to plan the steps. It never reads your sign-in, and requests count towards your plan.
 
 ## Limits
 
 | What | Limit |
 | --- | --- |
 | Flisk free AI | 40 requests a day for each person with no key, and 400 a day for everybody. With a free key, 2,000 a day per key. All Flisk products share one daily free allowance, so it can run out sooner. |
-| Hearing | 10 minutes of speech a day for each person, and 40 minutes a day for everybody, with no key. Parts are sent more than once while you talk, so count on about half. Typing has no such limit. |
+| Hearing | 40 minutes of sound a day for each person, and 60 minutes a day for everybody, with no key. Longer sentences are sent more than once while you talk, so count on about half. Typing has no such limit. |
 | Simple commands | Never use the AI that plans. Spoken ones still need hearing. |
 | Pictures | Never taken or sent. |
 
