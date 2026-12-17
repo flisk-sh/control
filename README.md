@@ -6,6 +6,12 @@ Use it two ways, or both. This repository is the Mac app, for all your apps. For
 
 It is a small menu-bar app for macOS 14 or newer. Reading the screen, speaking and acting happen on this Mac, and simple commands such as "open Notes" need no AI. To turn your voice into text, the sound goes to Flisk (see "What leaves this Mac"). The AI only gets a short text list of the controls in the front window (names and text, never a picture and never audio), and a task needs one to three calls.
 
+## Install
+
+    curl -fsSL https://control.flisk.si/install.sh | sh
+
+Or [download the zip](https://control.flisk.si/download/mac). Apple has not notarized the app, so a zip from a browser has to be allowed once: open the app, then System Settings, Privacy & Security, Open Anyway.
+
 ## Build it
 
 You need the Command Line Tools and `rsvg-convert` (`brew install librsvg`). SwiftPM is not used.

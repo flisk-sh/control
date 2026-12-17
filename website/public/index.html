@@ -148,17 +148,17 @@
 <section class="band" id="install">
 <div class="wrap">
 <h2>Get it on your Mac</h2>
-<p class="lede">There is no ready-made download yet, so you build it yourself with two commands.</p>
+<p class="lede">Free and open source. Paste one line into Terminal, and it opens.</p>
 <div class="builds">
 <div>
 <h3 id="get-app">The Mac app</h3>
-<p>You need macOS 14 or later, Apple's Command Line Tools and <code>brew install librsvg</code>.</p>
-<div class="command"><code>git clone https://github.com/flisk-sh/control ~/flisk-control</code><button type="button" data-copy>Copy</button></div>
-<div class="command"><code>cd ~/flisk-control &amp;&amp; bash scripts/bundle.sh &amp;&amp; open "build/Flisk Control.app"</code><button type="button" data-copy>Copy</button></div>
+<p>You need macOS 14 or later.</p>
+<div class="command"><code>curl -fsSL https://control.flisk.si/install.sh | sh</code><button type="button" data-copy>Copy</button></div>
+<p>You can <a href="/install.sh">read the script</a> first, or <a href="/download/mac">download the app as a zip</a>. Apple has not checked this app, so the zip needs one more step: open the app, then allow it in System Settings, under Privacy &amp; Security.</p>
 </div>
 <div>
 <h3 id="get-browser">Flisk Browser, with Control inside</h3>
-<p>You need Apple's Command Line Tools and <a href="https://bun.sh">Bun</a>.</p>
+<p>No ready-made download yet, so you build it with two commands. You need Apple's Command Line Tools and <a href="https://bun.sh">Bun</a>.</p>
 <div class="command"><code>git clone https://github.com/flisk-sh/browser ~/flisk-browser</code><button type="button" data-copy>Copy</button></div>
 <div class="command"><code>cd ~/flisk-browser/mac &amp;&amp; sh build.sh &amp;&amp; open build/browser.app</code><button type="button" data-copy>Copy</button></div>
 </div>
