@@ -53,7 +53,15 @@ private actor Box {
     for t in ["Субтитры создавал DimaTorzok", "Thank you for watching!", "Thank you.", "Дякую за перегляд!"] { expect(madeUp(t), t) }
     for t in ["увімкни субтитри", "thank Sam for the gift", "turn on subtitles"] { expect(!madeUp(t), t) }
   }
+  await test("simple commands in Ukrainian, sites by name, and docs.new however it is heard") {
+    equal(instant("Прокрути вниз.", screen: nil), .scroll(.down)); equal(instant("Відкрий гугл хром", screen: nil), .open(app: "Google Chrome"))
+    equal(instant("відкрий ютуб", screen: nil), .openURL("https://www.youtube.com")); equal(instant("відкрий ютуб і знайди Океан Ельзи", screen: nil), nil)
+    for t in ["Open Docs New", "Open new tab, docs.new.", "Відкрий нову вкладку DAX.new."] { equal(instant(tidySpeech(t), screen: nil), .openURL("https://docs.new")) }
+    equal(tidySpeech("read the docs new version"), "read the docs new version")
+  }
   await test("addresses, and spoken answers in more languages") {
+    expect(webLink("docs.new") == "https://docs.new" && webLink("flisk.si/docs?a=1") == "https://flisk.si/docs?a=1", "no scheme")
+    for t in ["javascript:alert(1)", "me@evil.test", "a:b@evil.test", "https://docs.new", "file:///etc/hosts", "evil.test:80@x.test", "docs"] { equal(webLink(t), t) }
     expect(address("maps.google.com") == "https://maps.google.com" && address("Google Maps") == nil, "address")
     expect(Spoken("Так.") == .yes && Spoken("Yes, please!") == .yes && Spoken("Ні") == .no && Spoken("click save") == .other, "answers")
   }

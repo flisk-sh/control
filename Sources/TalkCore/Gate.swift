@@ -73,6 +73,12 @@ public func judge(_ action: Action, on screen: Screen, request: String) -> Verdi
     guard let host = webHost(s) else {
       return .refuse("I can only open web links that start with http or https and have no sign-in details.")
     }
+    if knownAddress(s) {
+      let extra = Set(tokens(URLComponents(string: s).map { $0.path + " " + ($0.query ?? "") } ?? s).filter { $0.count > 2 }).subtracting(tokens(request) + ["search", "maps", "dir", "place", "results", "query", "wiki", "index", "php"])
+      let shown = Set(screen.elements.flatMap { tokens($0.label + " " + $0.value) })
+      if extra.isDisjoint(with: shown) { return .allow }
+      return .confirm("Open \(host) in your browser? The link carries words from the screen.")
+    }
     if !said(host, in: request) { return .confirm("Open \(host) in your browser?") }
     // Words from the screen can ride along in the query, so a query or fragment the person did not say is asked about.
     if let c = URLComponents(string: s), c.query != nil || c.fragment != nil, !fold(request).contains(fold(s.components(separatedBy: "://").last ?? s)) {
@@ -83,6 +89,25 @@ public func judge(_ action: Action, on screen: Screen, request: String) -> Verdi
 }
 
 private let passwordNo = "I will not type into a password field."
+
+/// Searches, routes and front pages of well-known sites. Opening one changes nothing, and nobody but that site sees the address,
+/// so words from the screen cannot reach whoever wrote them there. Words that are on the screen and were not said are still asked about. Exact host, path and fields only: these sites also have
+/// addresses that send the visitor on to any other site (google.com/url, google.com/amp).
+private func knownAddress(_ s: String) -> Bool {
+  guard let c = URLComponents(string: s), c.scheme?.lowercased() == "https", c.fragment == nil, c.port == nil, var host = c.host?.lowercased() else { return false }
+  if host.hasPrefix("www.") { host = String(host.dropFirst(4)) }
+  let path = c.path.lowercased(), fields = Set((c.queryItems ?? []).map { $0.name.lowercased() })
+  func only(_ allowed: Set<String>) -> Bool { c.query == nil || (!fields.isEmpty && fields.isSubset(of: allowed)) }
+  let sites: Set<String> = ["google.com", "maps.google.com", "mail.google.com", "docs.google.com", "drive.google.com", "calendar.google.com", "youtube.com", "github.com", "wikipedia.org",
+                            "linkedin.com", "reddit.com", "facebook.com", "instagram.com", "chatgpt.com", "claude.ai", "netflix.com", "flisk.si", "search.flisk.si"]
+  if path.isEmpty || path == "/", c.query == nil { return sites.contains(host) || host.hasSuffix(".wikipedia.org") }
+  if path.contains("..") || path.contains("//") || c.percentEncodedPath.lowercased().contains("%2f") { return false }
+  switch host {
+  case "google.com": return path == "/search" ? only(["q", "hl"]) : path.hasPrefix("/maps/dir/") || path.hasPrefix("/maps/search/") || path.hasPrefix("/maps/place/") ? c.query == nil : path == "/maps" && c.query == nil
+  case "youtube.com": return path == "/results" && only(["search_query"])
+  default: return host.hasSuffix(".wikipedia.org") && (path.hasPrefix("/wiki/") && c.query == nil || path == "/w/index.php" && only(["search"]))
+  }
+}
 
 // MARK: text helpers
 

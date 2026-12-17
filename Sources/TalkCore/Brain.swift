@@ -369,7 +369,7 @@ private func plan(_ raw: [Any], screen: Screen) throws -> [Action] {
       out.append(.open(app: app))
     case "open_url", "openurl":
       guard let u = text("url") else { continue }
-      out.append(.openURL(u))
+      out.append(.openURL(webLink(u)))
     case "say":
       guard let t = text("text") else { continue }
       out.append(.say(t))

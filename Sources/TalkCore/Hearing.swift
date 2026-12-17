@@ -49,7 +49,7 @@ public struct Ears {
     if loud { voiced += 1 }
     if run >= 2 { silence = 0; covered = false } else { silence += 0.02 }
     if clip.count >= Self.rate * 14 { full = true; covered = true; return true }
-    if silence >= 0.3, !covered {
+    if silence >= 0.24, !covered {
       if voiced < 8 { if silence >= 0.6 { clear() }; return false }   // a click or a knock
       covered = true; asked = clip.count; return true
     }
@@ -116,7 +116,7 @@ public func madeUp(_ t: String) -> Bool {
   }
   private func settle() {
     guard !over else { return }
-    if shown == sent, !words.isEmpty, ears.covered, ears.full || ears.silence >= (isWholeCommand(words) ? 0.4 : 0.9) { end(); return onTurn(words) }
+    if shown == sent, !words.isEmpty, ears.covered, ears.full || ears.silence >= (isWholeCommand(words) ? 0.3 : 0.7) { end(); return onTurn(words) }
     if time > 3, ears.peak < 1 { end(); return onDeaf(.failed("The microphone gives no sound. Choose another one in System Settings, Sound.")) }
     if time > Self.patience, words.isEmpty, shown == sent { end(); onDeaf(.quiet) }
   }

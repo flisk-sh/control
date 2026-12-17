@@ -6,11 +6,16 @@ public func instant(_ heard: String, screen: Screen?) -> Action? {
   let s = stripLead(heard)
   guard !s.isEmpty else { return nil }
   if let rest = after("type", s) { return typed(rest) }
-  let c = collapse(cleanTail(s))
-  if let a = fixed[c.lowercased()] { return a }
+  let c = collapse(cleanTail(s)), low = c.lowercased()
+  if let a = fixed[low] { return a }
+  if let e = spokenElsewhere.first(where: { low.range(of: $0.0, options: .regularExpression) != nil }) { return fixed[e.1] }
+  if let rest = without(newTabThen, c) { return place(rest) }                       // "open new tab, docs.new": an address makes its own tab
   if let rest = after("press", c) { return combo(rest) }
-  if let rest = after("open", c) { return opening(rest) }
+  if let rest = without(openVerb, c), let app = appNames[fold(rest)] { return .open(app: app) }
+  if let rest = after("open", c) { return place(rest) ?? opening(rest) }
   if let rest = after("click", c) { return clicking(rest, screen) }
+  if let rest = without(openVerb, c) { return place(rest) }   // in another language only what is known, the rest is for the AI
+  if let rest = without(#"^(?:натисни|клікни|нажми|кликни)\s+(?:на\s+)?"#, c) { return clicking(rest, screen) }
   return nil
 }
 
@@ -28,8 +33,17 @@ public enum Spoken {
   private static let noWords: Set<String> = ["no", "nope", "no thanks", "cancel", "don't", "ні", "не треба", "скасуй", "нет", "не надо", "nee", "nein", "non", "stop", "never mind", "стоп", "зупинись", "досить", "хватит"]
 }
 
+/// Models often leave out "https://". Only a plain domain, with or without a path, gets it: "javascript:..." and anything with a
+/// sign-in part or a port stays as it is, and the gate refuses it.
+public func webLink(_ s: String) -> String {
+  s.range(of: #"^([A-Za-z0-9-]+\.)+[A-Za-z]{2,}([/?#]\S*)?$"#, options: .regularExpression) != nil ? "https://" + s : s
+}
+
 /// A complete simple command: nothing more needs to be said.
-public func isWholeCommand(_ heard: String) -> Bool { fixed[collapse(cleanTail(stripLead(heard))).lowercased()] != nil }
+public func isWholeCommand(_ heard: String) -> Bool {
+  let t = collapse(cleanTail(stripLead(heard))).lowercased()
+  return fixed[t] != nil || spokenElsewhere.contains { t.range(of: $0.0, options: .regularExpression) != nil }
+}
 
 // MARK: fixed phrases
 
@@ -50,6 +64,55 @@ private let fixed: [String: Action] = {
   for p in ["copy", "copy it", "copy that", "copy this"] { m[p] = .press("cmd+c") }
   return m
 }()
+
+// MARK: other languages, sites and the same thing said in other ways
+
+/// "Docs New" is how a speech model may write docs.new. Only names that really are such addresses, and only in a request to open something.
+public func tidySpeech(_ heard: String) -> String {
+  let opens = #"\b(open|go to|new tab)\b|відкр|откр|перейди|вкладк"#
+  guard heard.range(of: opens, options: [.regularExpression, .caseInsensitive]) != nil else { return heard }
+  var t = heard.replacingOccurrences(of: #"\b(?:dax|dox|docx|docks|докс|документс)(?=(?:\s*[.,]\s*|\s+(?:dot\s+)?)(?:new|нью)\b)"#, with: "docs", options: [.regularExpression, .caseInsensitive])
+  t = t.replacingOccurrences(of: #"\b(docs|sheets|slides|forms)(?:\s*[.,]\s*|\s+(?:dot\s+)?)(?:new|нью)(?=\W*$|\W+(?:in|on|у|в|and|then|та|і|и|please)\b)"#, with: "$1.new", options: [.regularExpression, .caseInsensitive])
+  for name in ["Docs", "Sheets", "Slides", "Forms"] { t = t.replacingOccurrences(of: name + ".new", with: name.lowercased() + ".new") }
+  return t
+}
+
+/// Commands in Ukrainian and Russian that need no AI, so they happen at once.
+private let spokenElsewhere: [(String, String)] = [
+  (#"^(?:прокрути|прокрутити|гортай|скроль|листай|пролистай)?\s*(?:сторінку\s+|страницу\s+)?(?:вниз|донизу|нижче|ниже)$"#, "scroll down"),
+  (#"^(?:прокрути|прокрутити|гортай|скроль|листай|пролистай)?\s*(?:сторінку\s+|страницу\s+)?(?:вгору|догори|вверх|вище|выше)$"#, "scroll up"),
+  (#"^(?:повернись|повернутися|вернись|іди|иди)?\s*назад$"#, "go back"), (#"^(?:іди|иди)?\s*впер[её]д$"#, "go forward"),
+  (#"^(?:відкр\p{L}*|откр\p{L}*)?\s*нов\p{L}+ вкладк\p{L}+$"#, "new tab"), (#"^закр\p{L}+ (?:цю |эту )?вкладк\p{L}+$"#, "close tab"),
+  (#"^(?:наступн|следующ)\p{L}+ вкладк\p{L}+$"#, "next tab"), (#"^(?:попередн|предыдущ)\p{L}+ вкладк\p{L}+$"#, "previous tab"),
+]
+private let openVerb = #"^(?:open|go to|відкр\p{L}+|откр\p{L}+|перейди на|зайди на|йди на)\s+"#
+private let newTabThen = #"^(?:(?:open|відкр\p{L}+|откр\p{L}+)\s+)?(?:a\s+)?(?:new tab|нов\p{L}+ вкладк\p{L}+)[\s,.:]+(?:(?:and|with|then|і|й|та|и|з|с|go to|open|відкр\p{L}+|откр\p{L}+|перейди на)\s+)*"#
+private func without(_ pattern: String, _ s: String) -> String? {
+  guard let r = s.range(of: pattern, options: [.regularExpression, .caseInsensitive]), !r.isEmpty else { return nil }
+  let rest = s[r.upperBound...].trimmingCharacters(in: CharacterSet(charactersIn: " .,:;!?\"«»“”"))
+  return rest.isEmpty ? nil : rest
+}
+
+/// Well-known places by the name people say. Anything else is left to the page, the Mac's apps or the AI.
+private let sites: [String: String] = {
+  var m: [String: String] = [:]
+  func add(_ url: String, _ names: String...) { for n in names { m[n] = "https://" + url } }
+  add("www.youtube.com", "youtube", "you tube", "ютуб", "ютюб", "ютьюб"); add("github.com", "github", "git hub", "гітхаб", "гитхаб")
+  add("mail.google.com", "gmail", "g mail", "джимейл", "гмейл"); add("www.google.com", "google", "гугл", "ґуґл")
+  add("www.google.com/maps", "google maps", "гугл мапс", "гугл мапи", "гугл карти", "гугл карты"); add("docs.google.com", "google docs", "гугл докс", "гугл документи")
+  add("drive.google.com", "google drive", "гугл драйв", "гугл диск"); add("calendar.google.com", "google calendar", "гугл календар", "гугл календарь")
+  add("www.wikipedia.org", "wikipedia", "вікіпедія", "вікіпедію", "википедия", "википедию"); add("www.linkedin.com", "linkedin", "linked in", "лінкедін", "линкедин")
+  add("www.reddit.com", "reddit", "реддіт", "реддит"); add("www.facebook.com", "facebook", "фейсбук"); add("www.instagram.com", "instagram", "інстаграм", "инстаграм")
+  add("chatgpt.com", "chatgpt", "chat gpt", "чат gpt", "чат джіпіті"); add("claude.ai", "claude ai", "клод"); add("www.netflix.com", "netflix", "нетфлікс", "нетфликс")
+  return m
+}()
+private let appNames: [String: String] = ["хром": "Google Chrome", "гугл хром": "Google Chrome", "chrome": "Google Chrome", "сафарі": "Safari", "сафари": "Safari",
+                                          "нотатки": "Notes", "заметки": "Notes", "термінал": "Terminal", "терминал": "Terminal", "телеграм": "Telegram", "слак": "Slack"]
+/// Where "docs.new", "YouTube" or "ютуб" leads, or nil when it is not a place this app knows.
+private func place(_ name: String) -> Action? {
+  if case .openURL(let u)? = opening(name) { return .openURL(u) }
+  return sites[fold(name)].map { .openURL($0) }
+}
 
 // MARK: cleaning
 
