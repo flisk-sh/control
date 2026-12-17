@@ -11,7 +11,7 @@ public final class MacActionRunner: ActionRunner, @unchecked Sendable {
   public func run(_ action: Action, on screen: Screen) async throws {
     switch action {
     case .say, .done: return
-    case .open(let name): try await openApp(name)
+    case .open(let name): if let s = address(name) { try openURL(s) } else { try await openApp(name) }
     case .openURL(let s): try openURL(s)
     case .click(let id): try click(id, screen)
     case .type(let text, let id): try type(text, id, screen)

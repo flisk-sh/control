@@ -14,6 +14,20 @@ public func instant(_ heard: String, screen: Screen?) -> Action? {
   return nil
 }
 
+/// The web address in "maps.google.com" or "flisk dot si", or nil when it is not one.
+public func address(_ s: String) -> String? { if case .openURL(let u)? = opening(s) { return u } else { return nil } }
+
+/// What a spoken word means while a question is open.
+public enum Spoken {
+  case yes, no, other
+  public init(_ t: String) {
+    let w = t.lowercased().split { !$0.isLetter && $0 != "'" }.joined(separator: " ")
+    self = Self.yesWords.contains(w) ? .yes : Self.noWords.contains(w) ? .no : .other
+  }
+  private static let yesWords: Set<String> = ["yes", "yeah", "yep", "yes please", "yes do it", "do it", "ok", "okay", "так", "так так", "ага", "добре", "давай", "так давай", "роби", "да", "да да", "хорошо", "ja", "oui", "sí", "si"]
+  private static let noWords: Set<String> = ["no", "nope", "no thanks", "cancel", "don't", "ні", "не треба", "скасуй", "нет", "не надо", "nee", "nein", "non", "stop", "never mind", "стоп", "зупинись", "досить", "хватит"]
+}
+
 /// A complete simple command: nothing more needs to be said.
 public func isWholeCommand(_ heard: String) -> Bool { fixed[collapse(cleanTail(stripLead(heard))).lowercased()] != nil }
 

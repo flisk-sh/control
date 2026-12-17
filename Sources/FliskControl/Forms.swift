@@ -130,6 +130,31 @@ struct KeyRow: View {
 
 // MARK: Brain
 
+/// Says whether the Claude on this Mac is ready, and what to do when it is not.
+struct ClaudeLoginNote: View {
+  @State private var state: ClaudeLogin.State?
+  var body: some View {
+    VStack(alignment: .leading, spacing: 6) {
+      Text("Uses the Claude Code on this Mac and the plan you are signed in with. No key. Your words and the text of the front window go to Anthropic. Requests count towards your plan's limits.")
+        .font(Theme.body(12)).foregroundColor(Theme.muted).fixedSize(horizontal: false, vertical: true)
+      HStack(spacing: 8) {
+        Text(line).font(Theme.body(13)).foregroundColor(state == .ready ? Theme.green : Theme.ink).fixedSize(horizontal: false, vertical: true)
+        if state == .missing { Link("Get Claude Code", destination: URL(string: "https://claude.com/code")!).font(Theme.body(12)).foregroundColor(Theme.accentInk) }
+        if state == .missing || state == .signedOut { Button("Check again") { state = nil; Task { state = await ClaudeLogin.shared.state() } }.buttonStyle(SecondaryButton()) }
+      }
+    }
+    .task { state = await ClaudeLogin.shared.state() }
+  }
+  private var line: String {
+    switch state {
+    case nil: return "Looking for Claude..."
+    case .ready: return "Claude is signed in and ready."
+    case .signedOut: return "Claude is not signed in. Open Terminal, run claude and sign in."
+    case .missing: return "Claude Code is not on this Mac."
+    }
+  }
+}
+
 struct BrainForm: View {
   @ObservedObject var prefs: Prefs
   var body: some View {
@@ -151,6 +176,7 @@ struct BrainForm: View {
         case .flisk:
           note("Free and ready, no key needed. A free key gives you more requests a day. Simple commands such as opening an app never use it.")
           KeyRow(kind: .flisk)
+        case .claudeLogin: ClaudeLoginNote()
         case .claude:
           note("Uses \(Prefs.claudeURL.absoluteString) with the model \(Prefs.claudeModel). Your key goes only there.")
           KeyRow(kind: .claude)

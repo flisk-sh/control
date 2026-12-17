@@ -19,9 +19,10 @@ final class RecordingReader: ScreenReader, @unchecked Sendable {
 /// Builds the real brain only when the model is needed, so simple commands work with no key at all.
 struct ChosenBrain: Brain {
   let config: Result<BrainConfig, TalkError>
+  var before: [Talk] = []
   func next(request: String, screen: Screen, history: [Step]) async throws -> [Action] {
     switch config {
-    case .success(let c): return try await MessagesBrain(config: c).next(request: request, screen: screen, history: history)
+    case .success(let c): return try await MessagesBrain(config: c, before: before).next(request: request, screen: screen, history: history)
     case .failure(let e): throw e
     }
   }
