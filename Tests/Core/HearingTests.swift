@@ -52,6 +52,9 @@ private actor Box {
   await test("film credits and lone thanks are not requests") {
     for t in ["Субтитры создавал DimaTorzok", "Thank you for watching!", "Thank you.", "Дякую за перегляд!"] { expect(madeUp(t), t) }
     for t in ["увімкни субтитри", "thank Sam for the gift", "turn on subtitles"] { expect(!madeUp(t), t) }
+    // Fillers are not requests, and must not drop a question that is open. A real no is kept.
+    for t in ["Okay.", "ok", "Hmm.", "Uh"] { expect(madeUp(t), t) }
+    for t in ["no", "stop", "open Okta"] { expect(!madeUp(t), t) }
   }
   await test("simple commands in Ukrainian, sites by name, and docs.new however it is heard") {
     equal(instant("Прокрути вниз.", screen: nil), .scroll(.down)); equal(instant("Відкрий гугл хром", screen: nil), .open(app: "Google Chrome"))

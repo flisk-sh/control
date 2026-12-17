@@ -30,9 +30,11 @@ import TalkMac
     buildMenu()
     if !prefs.firstRunDone { openWelcome() }
     startHotKey()
+    #if TESTING
     // For scripts/e2e.sh: --target-pid N --request "words" runs one request against the test app, with every question asked.
     // Never when macOS launched the app (parent 1): another program could pass these to borrow our Accessibility permission.
     if let words = argument("--request"), testPID != nil, getppid() != 1 { start(words) }
+    #endif
   }
 
   /// There is no Dock icon and no main window, so opening the app while it runs would show nothing. Show the settings instead,
@@ -46,7 +48,13 @@ import TalkMac
     let a = CommandLine.arguments
     return a.firstIndex(of: flag).flatMap { $0 + 1 < a.count ? a[$0 + 1] : nil }
   }
-  private var testPID: pid_t? { getppid() == 1 ? nil : argument("--target-pid").flatMap { pid_t($0) } }
+  private var testPID: pid_t? {
+    #if TESTING
+    return getppid() == 1 ? nil : argument("--target-pid").flatMap { pid_t($0) }
+    #else
+    return nil
+    #endif
+  }
 
   // MARK: Press to talk
 
@@ -108,6 +116,7 @@ import TalkMac
 
   private func start(_ said: String, spoken: Bool = false) {
     let words = tidySpeech(said)
+    if Spoken.isStop(words) { hud.show(.answer("Stopped.")); status("Ready"); return }
     bySpeech = spoken
     if Date().timeIntervalSince(talkedAt) > 300 { talk = [] }
     let before = talk; talkedAt = Date()
@@ -138,6 +147,7 @@ import TalkMac
       switch Spoken(words) {
       case .yes: self.hud.answer(true)
       case .no: self.hud.answer(false)
+      case .other where Spoken.isVague(words): self.hearAnswer(mine)
       case .other: self.stopRunning(); self.start(words, spoken: true)
       }
     }, onDeaf: { [weak self] _ in self?.answering = nil })

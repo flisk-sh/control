@@ -108,7 +108,7 @@ public actor TalkLoop {
     var appMayChange = false      // an open in this batch means later steps may meet another app
     var clicked = false
     var firstInBatch = true       // only the first step still matches what the model saw
-    for action in actions {
+    for var action in actions {
       if Task.isCancelled { return .end(.stopped) }
       switch action {
       case .say(let t):
@@ -153,7 +153,10 @@ public actor TalkLoop {
             st.cur = fresh; return .more(fresh)
           }
         }
-        if let id = idOf(action) {
+        // Our own steps add buttons and suggestions, so the numbers shift: find the very same control again.
+        if !firstInBatch, let id = idOf(action), !same(seen.element(id), fresh.element(id)), let new = moved(id, from: seen, to: fresh) {
+          action = retarget(action, new)
+        } else if let id = idOf(action) {
           guard seen.element(id) != nil else {   // the model made up an id: tell it, do not guess
             st.history.append(Step(action: action, result: "That item is not on the screen."))
             st.cur = fresh; return .more(fresh)
@@ -270,6 +273,20 @@ private func idOf(_ a: Action) -> Int? {
   case .click(let id): return id
   case .type(_, let into): return into
   default: return nil
+  }
+}
+
+/// The new number of a control, when it was the only one with its role and name before and still is.
+private func moved(_ id: Int, from old: Screen, to new: Screen) -> Int? {
+  guard let was = old.element(id), !was.label.isEmpty, old.elements.filter({ same($0, was) }).count == 1 else { return nil }
+  let now = new.elements.filter { same($0, was) }
+  return now.count == 1 ? now[0].id : nil
+}
+private func retarget(_ a: Action, _ id: Int) -> Action {
+  switch a {
+  case .click: return .click(id)
+  case .type(let t, _): return .type(text: t, into: id)
+  default: return a
   }
 }
 

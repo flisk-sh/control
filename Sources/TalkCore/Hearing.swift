@@ -79,7 +79,7 @@ public func wav(_ s: [Int16]) -> Data {
 public func madeUp(_ t: String) -> Bool {
   let credits = #"dimatorzok|amara\.org|subtitles by|(thanks|thank you) for watching|дякую за перегляд|спасибо за просмотр|продолжение следует|редактор субтитров|субтитр\S* (созда|сдела|подготов|підготу|делал)"#
   return t.range(of: credits, options: [.regularExpression, .caseInsensitive]) != nil
-    || t.range(of: #"^\W*(thank you|thanks|you|bye|дякую|спасибо)\W*$"#, options: [.regularExpression, .caseInsensitive]) != nil
+    || t.range(of: #"^\W*(thank you|thanks|you|bye|ok|okay|ок|окей|hm+|mm+|uh+|um+|дякую|спасибо)\W*$"#, options: [.regularExpression, .caseInsensitive]) != nil
 }
 
 /// Turns sound into words while the person talks, and says when they are done. The clock is the sound itself, so tests need no waiting.

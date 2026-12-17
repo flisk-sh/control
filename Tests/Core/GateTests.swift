@@ -98,13 +98,18 @@ func gateTests() async {
     }
   }
   await test("dangerous key combos") {
-    for k in ["cmd+q", "cmd+w", "cmd+delete", "cmd+return", "cmd+enter", "command+Q", "cmd+shift+q", "cmd+shift+delete",
+    for k in ["cmd+q", "cmd+delete", "cmd+return", "cmd+enter", "command+Q", "cmd+shift+q", "cmd+shift+delete",
               "cmd+backspace", "ctrl+return", "cmd+alt+escape"] {
       equal(verdict(.press(k), scr([])), .confirm("Press \(k) in Mail?"))
     }
     for k in ["cmd+t", "cmd+c", "cmd+z", "escape", "tab", "cmd+[", "cmd+=", "shift+return", "down"] {
       if verdict(.press(k), scr([])) != .allow { expect(false, k) }
     }
+  }
+  await test("closing is asked about unless the person said close") {
+    equal(verdict(.press("cmd+w"), scr([])), .confirm("Close this window in Mail?"))
+    for said in ["close tab", "Закрий вкладку", "закрой вкладку"] { equal(verdict(.press("cmd+w"), mail, said), .allow) }
+    expect(isConfirm(verdict(.press("cmd+shift+w"), mail, "close tab")))
   }
   await test("return in a text field") {
     if case .confirm(let q) = verdict(.press("return")) { equal(q, "Press Return in the \"Subject\" field in Mail?") } else { expect(false) }

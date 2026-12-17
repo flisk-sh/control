@@ -76,6 +76,20 @@ func instantTests() async {
     equal(instant("type", screen: nil), nil)
     equal(instant("typewriter", screen: nil), nil)
   }
+  await test("other everyday ways to say the same commands") {
+    let cases: [(String, Action)] = [
+      ("Open the Notes app.", .open(app: "Notes")), ("відкрий програму Телеграм", .open(app: "Telegram")),
+      ("Undo that.", .press("cmd+z")), ("page down", .scroll(.down)), ("scroll up a bit", .scroll(.up)),
+      ("прокрути трохи вниз", .scroll(.down)), ("hit escape", .press("escape")), ("скопіюй", .press("cmd+c")),
+      ("Open google.com slash maps", .openURL("https://google.com/maps")),
+    ]
+    for (heard, want) in cases { equal(instant(heard, screen: nil), want) }
+    equal(instant("open the app", screen: nil), nil)
+    equal(instant("press send", screen: screen), .click(1))
+    equal(instant("tap Cancel", screen: screen), .click(3))
+    for t in ["stop", "Stop.", "never mind", "Стоп!"] { expect(Spoken.isStop(t), t) }
+    for t in ["stop the video", "cancel", "no"] { expect(!Spoken.isStop(t), t) }
+  }
   await test("click needs exactly one match") {
     equal(instant("click Send", screen: screen), .click(1))
     equal(instant("click on the send button", screen: screen), .click(1))

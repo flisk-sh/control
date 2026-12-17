@@ -8,6 +8,8 @@ cd "$(dirname "$0")/.."
 out="${OUT:-build/bin}"; arch="${ARCH:-$(uname -m)}"; opt="${OPT:--Onone}"; only="${ONLY:-all}"
 mkdir -p "$out"
 flags=(-swift-version 5 "$opt" -target "$arch-apple-macos14.0" -I "$out" -L "$out")
+# --say, --request and --target-pid drive the app from outside, for the tests. bundle.sh leaves them out of the app people run.
+[ "${TESTING:-1}" = 1 ] && flags+=(-D TESTING)
 want() { [ "$only" = all ] || [ "$only" = "$1" ]; }
 lib() {
   swiftc "${flags[@]}" -parse-as-library -emit-library -static -emit-module -module-name "$1" \

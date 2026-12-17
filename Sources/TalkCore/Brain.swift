@@ -227,10 +227,11 @@ public struct MessagesBrain: Brain {
       switch e.code {
       case .timedOut: throw TalkError(Text.timeout)
       case .cancelled: throw TalkError(Text.unreadable)
-      default: throw TalkError(Text.offline)
+      default:
+        if ["localhost", "127.0.0.1"].contains(config.baseURL.host ?? "") { throw TalkError("Ollama is not answering on this Mac. Start it and try again.") }
+        throw TalkError(Text.offline)
       }
     } catch {
-      if ["localhost", "127.0.0.1"].contains(config.baseURL.host ?? "") { throw TalkError("Ollama is not answering on this Mac. Start it and try again.") }
       throw TalkError(Text.offline)
     }
   }
