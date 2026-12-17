@@ -1,12 +1,18 @@
 # Flisk Control
 
-> A free, open-source Mac app. Hold a key, say what you want, and it clicks and types for you.
+> Voice control for your whole Mac, and built into Flisk Browser. Say it or type it, and it clicks and types for you.
 
-Flisk Control runs on macOS 14 or later. It turns speech into text on the Mac and reads the names of the buttons and fields in the front window through Accessibility. It never sends audio or a picture of the screen. Simple commands need no AI. Bigger requests go to the AI you choose: the free Flisk AI, Claude with your own key, or a local Ollama model.
+There are two ways to use it, and you can use both:
 
-There is no download yet: the first release is being tested. Build it from source.
+- The Mac app: a menu-bar app for all your apps, on macOS 14 or later. It needs Accessibility permission.
+- In Flisk Browser: a button in the toolbar, for websites. No second app, no extension and no Accessibility permission.
+
+Hold Control+Option+Space and talk. Speech becomes text on the Mac, and no audio or picture is sent. Simple commands need no AI. For bigger requests you pick an AI: the free Flisk AI, Claude with your own key, or a local Ollama model. It asks before it sends, buys, deletes or submits a form. It does not read password fields, and it never uses an AI in a private window.
+
+There is no download yet. Build either one from source.
 
 ## Key pages
 
 - [Home](https://control.flisk.si/): overview and an illustrated demo
-- [Source and issues](https://github.com/flisk-sh/control)
+- [Flisk Browser source](https://github.com/flisk-sh/browser)
+- [Mac app source and issues](https://github.com/flisk-sh/control)

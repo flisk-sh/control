@@ -35,7 +35,7 @@
       await type('Hi Maya, Friday at 3 works for me.', live);
       await wait(300);
       if (!live()) return;
-      fly('send'); state('Asking'); step('Click “Send” in Mail?'); ask.hidden = false;
+      fly('send'); state('Asking'); step('Click “Send”?'); ask.hidden = false;
     },
     async archive(live) {
       state('Acting'); fly('archive'); step('Click Archive');
@@ -52,7 +52,7 @@
       step('Type the reply'); fly('draft');
       await wait(500);
       await type('Yes, see', live);
-      if (live()) { state('Stopped'); step('You pressed Esc twice. Nothing was sent.'); unmark(); }
+      if (live()) { state('Stopped'); step('You pressed Esc. Nothing was sent.'); unmark(); }
     },
   };
   const buttons = document.querySelectorAll('[data-say]');
