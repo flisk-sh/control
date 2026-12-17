@@ -1,72 +1,96 @@
-// The demo: the bolt, a pretend mail window and the outcomes the app has: do it, ask first, stop.
+// The demo: a pretend Mac, the bolt and the panel, with the same words the app uses. It does it, asks first, or stops.
 (() => {
   const $ = (id) => document.getElementById(id);
-  const demo = $('demo'), bolt = $('pointer'), log = $('log'), ask = $('ask');
+  const demo = $('demo'), bolt = $('pointer'), log = $('log'), now = $('now'), ask = $('ask'), stop = $('stop');
   const el = (name) => demo.querySelector(`[data-el="${name}"]`);
-  let run = 0; // a new phrase stops the one before it
+  // ai: false is a simple command, which runs without the planning AI.
+  const scripts = {
+    reply: { app: 'Mail', ai: true, steps: [['click', 'reply', 'Clicked “Reply”.'], ['type', 'draft', 'Hi Maya, Friday at 3 works for me.']],
+      at: 'send', ask: 'Click “Send” in Mail?', yes: 'Clicked “Send”.' },
+    archive: { app: 'Mail', ai: false, steps: [['click', 'archive', 'Clicked “Archive”.']], end: 'No planning AI was needed.' },
+    form: { app: 'Safari', ai: true, steps: [['type', 'name', 'Ada Novak'], ['type', 'city', 'Ljubljana']],
+      at: 'book', ask: 'Click “Book” in Safari?', yes: 'Clicked “Book”.' },
+    agent: { app: 'Claude', ai: true, steps: [['type', 'prompt', 'run the tests']],
+      at: 'prompt', ask: 'Press Return in the “Prompt” field in Claude? It says “run the tests”.', yes: 'Pressed return.' },
+  };
+  let run = 0; // a new phrase, an answer or Esc stops the one before it
+  let script = null;
   let still = false; // true: go straight to the result instead of playing each step
   const wait = (ms) => new Promise((ok) => setTimeout(ok, still ? 0 : ms));
-  const state = (text) => { $('state').textContent = text; };
-  const step = (text) => { const li = document.createElement('li'); li.textContent = text; log.append(li); };
+  const show = (mood, label, text) => { demo.dataset.mood = mood; $('state').textContent = label; now.textContent = text; };
+  const done = (text) => { const li = document.createElement('li'); li.textContent = text; log.append(li); };
   const unmark = () => demo.querySelectorAll('.hit').forEach((e) => e.classList.remove('hit'));
   const fly = (name) => {
-    const box = el(name).getBoundingClientRect(), app = bolt.parentElement.getBoundingClientRect();
-    bolt.style.transform = `translate(${box.left - app.left + Math.min(box.width - 14, 150)}px, ${box.top - app.top + box.height / 2 - 8}px)`;
+    const box = el(name).getBoundingClientRect(), all = demo.getBoundingClientRect();
+    bolt.style.transform = `translate(${box.left - all.left + (box.width > 150 ? Math.min(box.width - 70, 260) : box.width - 10)}px, ${box.top - all.top + box.height / 2 - 23}px)`;
+    bolt.style.opacity = 1;
     unmark();
     el(name).classList.add('hit');
   };
-  const type = async (words, live) => {
-    for (const c of words) {
-      if (!live()) return;
-      el('text').textContent += c;
-      await wait(35);
-    }
+  const finish = (label, text) => {
+    run++;
+    ask.hidden = true;
+    stop.disabled = true;
+    bolt.style.opacity = 0;
+    unmark();
+    show('listening', label, text);
   };
-  const scripts = {
-    async reply(live) {
-      state('Thinking');
-      await wait(700);
+  const play = async (button) => {
+    const mine = ++run, live = () => mine === run, words = button.textContent.slice(1, -1);
+    script = scripts[button.dataset.say];
+    document.querySelectorAll('[data-say]').forEach((o) => o.setAttribute('aria-pressed', String(o === button)));
+    demo.querySelectorAll('[data-app]').forEach((a) => { a.hidden = a.dataset.app !== script.app; });
+    demo.querySelectorAll('.field').forEach((f) => { f.textContent = ''; });
+    $('app-name').textContent = script.app;
+    log.textContent = '';
+    ask.hidden = true;
+    stop.disabled = false;
+    bolt.style.opacity = 0;
+    unmark();
+    if (!still) {
+      const said = words.split(' ');
+      for (let i = 0; i <= said.length; i++) {
+        show('listening', 'Listening', said.slice(0, i).join(' ') || 'Say what you want done.');
+        await wait(i ? 130 : 350);
+        if (!live()) return;
+      }
+      await wait(450);
       if (!live()) return;
-      state('Acting'); step('Click Reply'); fly('reply');
+    }
+    if (script.ai) {
+      show('thinking', 'Thinking', 'Working it out...');
       await wait(900);
       if (!live()) return;
-      step('Type the reply'); fly('draft');
-      await wait(600);
-      await type('Hi Maya, Friday at 3 works for me.', live);
-      await wait(300);
-      if (!live()) return;
-      fly('send'); state('Asking'); step('Click “Send”?'); ask.hidden = false;
-    },
-    async archive(live) {
-      state('Acting'); fly('archive'); step('Click Archive');
+    }
+    for (const [kind, name, text] of script.steps) {
+      show('acting', 'Working', kind === 'type' ? 'Typing' : text);
+      fly(name);
       await wait(700);
-      if (live()) { state('Done'); step('Done, and no AI was used'); }
-    },
-    async stop(live) {
-      state('Thinking');
-      await wait(600);
       if (!live()) return;
-      state('Acting'); step('Click Reply'); fly('reply');
-      await wait(800);
+      if (kind === 'type') {
+        for (const c of text) {
+          el(name).textContent += c;
+          await wait(32);
+          if (!live()) return;
+        }
+      }
+      done(kind === 'type' ? 'Typed it.' : text);
+      await wait(250);
       if (!live()) return;
-      step('Type the reply'); fly('draft');
-      await wait(500);
-      await type('Yes, see', live);
-      if (live()) { state('Stopped'); step('You pressed Esc. Nothing was sent.'); unmark(); }
-    },
+    }
+    if (!script.ask) return finish('Done', script.end);
+    fly(script.at);
+    show('asking', 'Shall I?', script.ask);
+    ask.hidden = false;
   };
   const buttons = document.querySelectorAll('[data-say]');
-  const play = (b) => {
-    const mine = ++run;
-    buttons.forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
-    ask.hidden = true;
-    log.textContent = '';
-    el('text').textContent = '';
-    unmark();
-    $('heard').textContent = b.textContent;
-    scripts[b.dataset.say](() => mine === run);
-  };
-  buttons.forEach((b) => b.addEventListener('click', () => { still = false; log.setAttribute('aria-live', 'polite'); play(b); }));
+  buttons.forEach((b) => b.addEventListener('click', () => {
+    still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    $('live').setAttribute('aria-live', 'polite');
+    play(b);
+    // On a phone the Mac is below the phrases, so bring it into view.
+    if (demo.getBoundingClientRect().bottom > innerHeight) demo.scrollIntoView({ block: 'nearest' });
+  }));
   // Plays once by itself when it comes into view, unless the visitor already started it.
   const seen = new IntersectionObserver((e) => {
     if (!e.some((x) => x.isIntersecting)) return;
@@ -75,12 +99,19 @@
     if (!run) play(buttons[0]);
   }, { threshold: 0.4 });
   seen.observe(demo);
+
   ask.addEventListener('click', (e) => {
     const answer = e.target.dataset.answer;
-    if (!answer) return;
-    ask.hidden = true;
-    state(answer === 'yes' ? 'Done' : 'Stopped');
-    step(answer === 'yes' ? 'Sent' : 'OK, I did not send it');
+    if (answer === 'yes') { done(script.yes); finish('Done', 'You said yes.'); }
+    if (answer === 'no') finish('Stopped', 'OK, I did not do it.');
+  });
+  const halt = () => { if (!stop.disabled) finish('Stopped', 'You stopped it. Nothing was sent.'); };
+  stop.addEventListener('click', halt);
+  let esc = 0; // when Esc was last pressed
+  addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || e.repeat) return;
+    if (e.timeStamp - esc < 600) halt();
+    esc = e.timeStamp;
   });
 
   document.querySelectorAll('[data-copy]').forEach((b) => b.addEventListener('click', async () => {
