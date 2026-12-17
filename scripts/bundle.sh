@@ -48,8 +48,7 @@ cat > "$app/Contents/Info.plist" <<PLIST
   <key>LSUIElement</key><true/>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSPrincipalClass</key><string>NSApplication</string>
-  <key>NSMicrophoneUsageDescription</key><string>Flisk Control listens while you hold the talk keys. Your voice is turned into words on this Mac and never leaves it.</string>
-  <key>NSSpeechRecognitionUsageDescription</key><string>Flisk Control turns your voice into words on this Mac.</string>
+  <key>NSMicrophoneUsageDescription</key><string>Flisk Control listens after you press the talk keys, until you pause. What you say is sent to Flisk to become words, and the sound is not kept.</string>
   <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
 </dict></plist>
 PLIST

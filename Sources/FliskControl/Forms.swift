@@ -2,7 +2,6 @@
 import SwiftUI
 import AppKit
 import AVFoundation
-import Speech
 import TalkCore
 import TalkMac
 
@@ -13,11 +12,10 @@ enum Grant { case granted, notAsked, denied }
 @MainActor final class PermState: ObservableObject {
   @Published var accessibility = Grant.denied
   @Published var microphone = Grant.notAsked
-  @Published var speech = Grant.notAsked
   private var accessibilityAsked = false
   private var timer: Timer?
 
-  var all: Bool { accessibility == .granted && microphone == .granted && speech == .granted }
+  var all: Bool { accessibility == .granted && microphone == .granted }
 
   /// Live ticks: look again every second. These checks never show a system prompt.
   func start() {
@@ -33,11 +31,6 @@ enum Grant { case granted, notAsked, denied }
     case .notDetermined: microphone = .notAsked
     default: microphone = .denied
     }
-    switch SFSpeechRecognizer.authorizationStatus() {
-    case .authorized: speech = .granted
-    case .notDetermined: speech = .notAsked
-    default: speech = .denied
-    }
   }
 
   func fixAccessibility() {
@@ -48,9 +41,6 @@ enum Grant { case granted, notAsked, denied }
   func fixMicrophone() {
     if microphone == .notAsked { Task { _ = await Permissions.microphone(); refresh() } } else { Permissions.openSettings(.microphone) }
   }
-  func fixSpeech() {
-    if speech == .notAsked { Task { _ = await Permissions.speech(); refresh() } } else { Permissions.openSettings(.speech) }
-  }
 }
 
 struct PermissionRows: View {
@@ -59,7 +49,6 @@ struct PermissionRows: View {
     VStack(spacing: 8) {
       row("Accessibility", "Lets Flisk Control read the controls in the front window and click them.", perms.accessibility, perms.fixAccessibility)
       row("Microphone", "Lets Flisk Control hear you after you press the keys.", perms.microphone, perms.fixMicrophone)
-      row("Speech Recognition", "Turns your voice into words on this Mac.", perms.speech, perms.fixSpeech)
     }
   }
   private func row(_ name: String, _ why: String, _ g: Grant, _ fix: @escaping () -> Void) -> some View {
@@ -217,7 +206,7 @@ struct FirstRunView: View {
   @ViewBuilder private var content: some View {
     switch step {
     case 0:
-      title("First, three permissions")
+      title("First, two permissions")
       PermissionRows(perms: perms)
       if !perms.all { Text("Each tick turns on by itself once you allow it.").font(Theme.body(12)).foregroundColor(Theme.muted) }
       privacy
@@ -227,7 +216,7 @@ struct FirstRunView: View {
       privacy
     default:
       title("Try it")
-      Text("Press Control+Option+Space once and say \"open Notes\". Nothing to hold. Dictation must be on in System Settings, Keyboard.").font(Theme.body(14)).foregroundColor(Theme.ink)
+      Text("Press Control+Option+Space once and say \"open Notes\". Nothing to hold.").font(Theme.body(14)).foregroundColor(Theme.ink)
         .fixedSize(horizontal: false, vertical: true)
       Toggle(isOn: $prefs.dryRun) {
         Text("Dry run").font(Theme.body(13)).foregroundColor(Theme.ink)
@@ -253,12 +242,9 @@ struct FirstRunView: View {
 
 // MARK: Settings
 
-struct LocaleChoice: Identifiable { let id: String; let name: String; let works: Bool }
-
 struct SettingsView: View {
   @ObservedObject var prefs: Prefs
   @StateObject private var perms = PermState()
-  @State private var locales: [LocaleChoice] = []
 
   var body: some View {
     ScrollView {
@@ -269,13 +255,6 @@ struct SettingsView: View {
           Toggle("Dry run", isOn: $prefs.dryRun).toggleStyle(.switch).foregroundColor(Theme.ink)
           Text(Words.dryRun).font(Theme.body(12)).foregroundColor(Theme.muted).fixedSize(horizontal: false, vertical: true)
         }
-        section("Language for listening") {
-          Picker("Language", selection: $prefs.localeID) {
-            ForEach(locales) { Text($0.works ? "\($0.name) (works now)" : $0.name).tag($0.id) }
-          }.labelsHidden()
-          Text("Only languages marked \"works now\" are ready on this Mac. Others need to be downloaded in System Settings, Keyboard, Dictation.")
-            .font(Theme.body(12)).foregroundColor(Theme.muted).fixedSize(horizontal: false, vertical: true)
-        }
         section("Permissions") { PermissionRows(perms: perms) }
         section("What leaves this Mac") {
           Text(Words.leaves + " " + Words.stays).font(Theme.body(12)).foregroundColor(Theme.muted).fixedSize(horizontal: false, vertical: true)
@@ -285,7 +264,7 @@ struct SettingsView: View {
     .frame(width: 520, height: 640)
     .background(Theme.bg)
     .preferredColorScheme(.light).tint(Theme.green)
-    .onAppear { perms.start(); loadLocales() }
+    .onAppear { perms.start() }
     .onDisappear { perms.stop() }
   }
 
@@ -294,15 +273,5 @@ struct SettingsView: View {
       Text(name).font(Theme.heading(13)).foregroundColor(Theme.ink)
       c()
     }
-  }
-
-  private func loadLocales() {
-    var list = SFSpeechRecognizer.supportedLocales().map { l -> LocaleChoice in
-      let r = SFSpeechRecognizer(locale: l)
-      let works = (r?.isAvailable ?? false) && (r?.supportsOnDeviceRecognition ?? false)
-      return LocaleChoice(id: l.identifier, name: Locale.current.localizedString(forIdentifier: l.identifier) ?? l.identifier, works: works)
-    }
-    list.sort { $0.name < $1.name }
-    locales = list
   }
 }
