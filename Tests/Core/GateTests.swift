@@ -168,7 +168,10 @@ func gateTests() async {
     equal(verdict(.press("cmd+shift+z"), scr([])), .allow)
   }
   await test("links: extra details, e-mail domains and apps that run commands") {
-    expect(isConfirm(verdict(.openURL("https://google.com/search?q=SECRET"), mail, "open google.com")))
+    let secret = Screen(app: "Mail", bundleID: "com.apple.mail", window: "", elements: [Element(id: 1, role: "text", label: "Your code is SECRET")])
+    expect(isConfirm(verdict(.openURL("https://google.com/search?q=SECRET"), secret, "open google.com")))
+    for u in ["https://www.google.com/search?q=weather", "https://www.google.com/maps/dir/Zevenbergen/Den+Haag", "https://www.youtube.com"] { equal(verdict(.openURL(u), secret, "find it"), .allow) }
+    for u in ["https://www.google.com/url?q=https://evil.test", "https://www.google.com/amp/s/evil.test", "https://www.google.com/search?q=a&btnI=1", "https://google.com.evil.test/search?q=a"] { expect(isConfirm(verdict(.openURL(u), secret, "find it")), u) }
     equal(verdict(.openURL("https://google.com/search?q=pizza"), mail, "open google.com/search?q=pizza"), .allow)
     expect(isConfirm(verdict(.openURL("https://evil.com/x"), mail, "write bob@evil.com")))
     expect(isConfirm(verdict(.open(app: "Terminal"), mail, "read my mail")))
