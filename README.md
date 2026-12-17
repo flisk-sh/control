@@ -2,7 +2,7 @@
 
 Hold a key, say what you want, and let go. Flisk Control clicks and types for you in the front app.
 
-Only want it for websites? It is built into [Flisk Browser](https://github.com/flisk-sh/browser): no second app, no extension and no Accessibility permission. This repository is the app for everything else on your Mac.
+Use it two ways, or both. This repository is the Mac app, for all your apps. For websites, the same thing is built into [Flisk Browser](https://github.com/flisk-sh/browser): no second app, no extension and no Accessibility permission.
 
 It is a small menu-bar app for macOS 14 or newer. Hearing, reading the screen, speaking and simple commands such as "open Notes" all run on this Mac. The AI only gets a short text list of the controls in the front window (names and text, never a picture and never audio), and a task needs one to three calls.
 

@@ -1,4 +1,4 @@
-# 1249 headline ideas. Ideas, not checked claims. In use: "Your browser listens now."
+# 1250 headline ideas. Ideas, not checked claims. In use: "Talk to your Mac. And your browser."
 Your browser listens now.
 Say it. The page does it.
 Talk to the web.
@@ -1248,3 +1248,4 @@ Finds the tab you lost.
 Lost tab? Say its name.
 Say a tab's name and it comes forward.
 Tabs come when called.
+Talk to your Mac. And your browser.
