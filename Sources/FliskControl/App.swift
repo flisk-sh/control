@@ -26,15 +26,16 @@ import TalkMac
   func applicationDidFinishLaunching(_ n: Notification) {
     NSApp.setActivationPolicy(.accessory)
     buildMenu()
-    if !prefs.firstRunDone { open("first", "Welcome to Flisk Control") { FirstRunView(prefs: self.prefs) { self.close("first") } } }
+    if !prefs.firstRunDone { openWelcome() }
     startHotKey()
     // For scripts/e2e.sh: --target-pid N --request "words" runs one request against the test app, with every question asked.
     if let words = argument("--request"), testPID != nil { start(words) }
   }
 
-  /// There is no Dock icon and no main window, so opening the app while it runs would show nothing. Show the settings instead.
+  /// There is no Dock icon and no main window, so opening the app while it runs would show nothing. Show the settings instead,
+  /// or the welcome window while the setup is not finished.
   func applicationShouldHandleReopen(_ app: NSApplication, hasVisibleWindows visible: Bool) -> Bool {
-    if !visible { openSettings() }
+    if !visible { if prefs.firstRunDone { openSettings() } else { openWelcome() } }
     return false
   }
 
@@ -234,6 +235,7 @@ import TalkMac
   @objc private func stopFromMenu() { stopAll() }
   @objc private func toggleDry() { prefs.dryRun.toggle() }
   @objc private func quit() { stopRunning(); NSApp.terminate(nil) }
+  private func openWelcome() { open("first", "Welcome to Flisk Control") { FirstRunView(prefs: self.prefs) { self.close("first") } } }
   @objc private func openSettings() { open("settings", "Flisk Control Settings") { SettingsView(prefs: self.prefs) } }
   @objc private func showPrivacy() {
     NSApp.activate(ignoringOtherApps: true)
