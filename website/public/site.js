@@ -1,124 +1,86 @@
-// The demo: a pretend Mac, the bolt and the panel, with the same words the app uses. It does it, asks first, or stops.
+// The example in the opening, the list that shows what the AI reads, and the copy buttons. Nothing here listens or sends.
 (() => {
-  const $ = (id) => document.getElementById(id);
-  const demo = $('demo'), bolt = $('pointer'), log = $('log'), now = $('now'), ask = $('ask'), stop = $('stop');
-  const el = (name) => demo.querySelector(`[data-el="${name}"]`);
-  // ai: false is a simple command, which runs without the planning AI.
-  const scripts = {
-    reply: { app: 'Mail', ai: true, steps: [['click', 'reply', 'Clicked “Reply”.'], ['type', 'draft', 'Hi Maya, Friday at 3 works for me.']],
-      at: 'send', ask: 'Click “Send” in Mail?', yes: 'Clicked “Send”.' },
-    archive: { app: 'Mail', ai: false, steps: [['click', 'archive', 'Clicked “Archive”.']], end: 'No planning AI was needed.' },
-    form: { app: 'Safari', ai: true, steps: [['type', 'name', 'Ada Novak'], ['type', 'city', 'Ljubljana']],
-      at: 'book', ask: 'Click “Book” in Safari?', yes: 'Clicked “Book”.' },
-    agent: { app: 'Claude', ai: true, steps: [['type', 'prompt', 'run the tests']],
-      at: 'prompt', ask: 'Press Return in the “Prompt” field in Claude? It says “run the tests”.', yes: 'Pressed return.' },
-  };
-  let run = 0; // a new phrase, an answer or Esc stops the one before it
-  let script = null;
-  let still = false; // true: go straight to the result instead of playing each step
-  const wait = (ms) => new Promise((ok) => setTimeout(ok, still ? 0 : ms));
-  const show = (mood, label, text) => { demo.dataset.mood = mood; $('state').textContent = label; now.textContent = text; };
-  const done = (text) => { const li = document.createElement('li'); li.textContent = text; log.append(li); };
-  const unmark = () => demo.querySelectorAll('.hit').forEach((e) => e.classList.remove('hit'));
-  const fly = (name) => {
-    const box = el(name).getBoundingClientRect(), all = demo.getBoundingClientRect();
-    bolt.style.transform = `translate(${box.left - all.left + (box.width > 150 ? Math.min(box.width - 70, 260) : box.width - 10)}px, ${box.top - all.top + box.height / 2 - 23}px)`;
-    bolt.style.opacity = 1;
-    unmark();
-    el(name).classList.add('hit');
-  };
-  const finish = (label, text) => {
-    run++;
-    ask.hidden = true;
-    stop.disabled = true;
-    bolt.style.opacity = 0;
-    unmark();
-    show('listening', label, text);
-  };
-  const play = async (button) => {
-    const mine = ++run, live = () => mine === run, words = button.textContent.slice(1, -1);
-    script = scripts[button.dataset.say];
-    document.querySelectorAll('[data-say]').forEach((o) => o.setAttribute('aria-pressed', String(o === button)));
-    demo.querySelectorAll('[data-app]').forEach((a) => { a.hidden = a.dataset.app !== script.app; });
-    demo.querySelectorAll('.field').forEach((f) => { f.textContent = ''; });
-    $('app-name').textContent = script.app;
-    log.textContent = '';
-    ask.hidden = true;
-    stop.disabled = false;
-    bolt.style.opacity = 0;
-    unmark();
-    if (!still) {
-      const said = words.split(' ');
-      for (let i = 0; i <= said.length; i++) {
-        show('listening', 'Listening', said.slice(0, i).join(' ') || 'Say what you want done.');
-        await wait(i ? 130 : 350);
-        if (!live()) return;
-      }
-      await wait(450);
-      if (!live()) return;
-    }
-    if (script.ai) {
-      show('thinking', 'Thinking', 'Working it out...');
-      await wait(900);
-      if (!live()) return;
-    }
-    for (const [kind, name, text] of script.steps) {
-      show('acting', 'Working', kind === 'type' ? 'Typing' : text);
-      fly(name);
-      await wait(700);
-      if (!live()) return;
-      if (kind === 'type') {
-        for (const c of text) {
-          el(name).textContent += c;
-          await wait(32);
-          if (!live()) return;
-        }
-      }
-      done(kind === 'type' ? 'Typed it.' : text);
-      await wait(250);
-      if (!live()) return;
-    }
-    if (!script.ask) return finish('Done', script.end);
-    fly(script.at);
-    show('asking', 'Shall I?', script.ask);
-    ask.hidden = false;
-  };
-  const buttons = document.querySelectorAll('[data-say]');
-  buttons.forEach((b) => b.addEventListener('click', () => {
-    still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    $('live').setAttribute('aria-live', 'polite');
-    play(b);
-    // On a phone the Mac is below the phrases, so bring it into view.
-    if (demo.getBoundingClientRect().bottom > innerHeight) demo.scrollIntoView({ block: 'nearest' });
-  }));
-  // Plays once by itself when it comes into view, unless the visitor already started it.
-  const seen = new IntersectionObserver((e) => {
-    if (!e.some((x) => x.isIntersecting)) return;
-    seen.disconnect();
-    still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (!run) play(buttons[0]);
-  }, { threshold: 0.4 });
-  seen.observe(demo);
+  const $ = (s, root = document) => root.querySelector(s);
+  const all = (s, root = document) => [...root.querySelectorAll(s)];
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
-  ask.addEventListener('click', (e) => {
-    const answer = e.target.dataset.answer;
-    if (answer === 'yes') { done(script.yes); finish('Done', 'You said yes.'); }
-    if (answer === 'no') finish('Stopped', 'OK, I did not do it.');
-  });
-  const halt = () => { if (!stop.disabled) finish('Stopped', 'You stopped it. Nothing was sent.'); };
-  stop.addEventListener('click', halt);
-  let esc = 0; // when Esc was last pressed
-  addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape' || e.repeat) return;
-    if (e.timeStamp - esc < 600) halt();
-    esc = e.timeStamp;
-  });
+  // The light behind the windows
+  const art = $('#art'), draw = window.fliskArt && window.fliskArt(art);
+  let voice = 0, loud = 0, clock = 4, last = 0, seen = true, ticking = false;
+  const frame = (now) => {
+    ticking = false;
+    if (last) clock += Math.min(now - last, 60) / 1000;
+    last = now;
+    voice += (loud - voice) * 0.05;
+    draw(clock, voice);
+    if (seen && !still.matches && !document.hidden) tick();
+  };
+  const tick = () => { if (draw && !ticking) { ticking = true; requestAnimationFrame(frame); } };
+  if (draw) {
+    new IntersectionObserver(([e]) => { seen = e.isIntersecting; last = 0; if (seen) tick(); }).observe(art);
+    document.addEventListener('visibilitychange', () => { last = 0; tick(); });
+    addEventListener('resize', tick);
+    still.addEventListener('change', tick);
+    tick();
+  } else art.remove();
 
-  document.querySelectorAll('[data-copy]').forEach((b) => b.addEventListener('click', async () => {
+  // The example: it plays up to the question, and then it waits for the visitor, as the app does
+  const scene = $('#scene'), bolt = $('#bolt'), again = $('#again'), told = $('#told');
+  const one = (list, name, key) => list.forEach((x) => x.classList.toggle('on', x.dataset[key] === name));
+  const mail = (name) => one(all('[data-mail]', scene), name, 'mail');
+  const hud = (name) => one(all('[data-hud]', scene), name, 'hud');
+  const mood = (name) => { one(all('[data-mood]', bolt), name, 'mood'); loud = name === 'listening' ? 1 : 0; };
+  const press = async () => { bolt.classList.add('press'); await wait(150); bolt.classList.remove('press'); };
+  let patience, round = 0;
+  const open = (yes) => all('[data-answer]', scene).forEach((b) => { b.disabled = !yes; });
+  const ask = () => {
+    hud('ask'); mood('asking'); open(true);
+    patience = setTimeout(() => { void answer('no'); }, 30000);      // the app gives up after 30 seconds too
+  };
+  const answer = async (a) => {
+    clearTimeout(patience);
+    const held = scene.contains(document.activeElement);
+    open(false);
+    if (a === 'yes') { mood('acting'); await press(); mail('sent'); hud('done'); told.textContent = 'Sent.'; }
+    else { hud('no'); told.textContent = 'Okay. I did not do that.'; }
+    mood('listening'); loud = 0; bolt.dataset.at = 'rest';
+    again.hidden = false;
+    if (held) again.focus({ preventScroll: true });
+  };
+  const play = async () => {
+    const me = ++round, typed = $('[data-mail="typed"]', scene);
+    again.hidden = true; open(false); told.textContent = '';
+    const steps = [
+      [900, () => { mail('read'); bolt.dataset.at = 'rest'; mood('listening'); hud('listen0'); }],
+      [900, () => hud('listen1')],
+      [1300, () => hud('listen2')],
+      [900, () => { hud('think'); mood('thinking'); }],
+      [750, () => { hud('reply'); mood('acting'); bolt.dataset.at = 'reply'; }],
+      [500, () => { void press(); mail('empty'); }],
+      [650, () => { hud('type'); bolt.dataset.at = 'field'; }],
+      [1350, () => { typed.classList.add('typing', 'on'); }],
+      [550, () => { typed.classList.remove('typing'); mail('typed'); bolt.dataset.at = 'send'; }],
+      [0, ask],
+    ];
+    for (const [ms, step] of steps) { if (me !== round) return; step(); await wait(ms); }
+  };
+  scene.addEventListener('click', (e) => { const b = e.target.closest('[data-answer]'); if (b) void answer(b.dataset.answer); });
+  scene.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('[data-answer]', scene).disabled) void answer('no'); });
+  again.addEventListener('click', () => { void play(); });
+  mail('read'); hud('listen0'); mood('listening'); bolt.dataset.at = 'rest';
+  const start = new IntersectionObserver(([e]) => { if (e.isIntersecting) { start.disconnect(); void play(); } }, { threshold: 0.4 });
+  start.observe(scene);
+
+  // Point at a line of the list, and the window shows which control it is
+  const box = $('#box'), lines = all('#list button');
+  const point = (b) => { lines.forEach((x) => x.classList.toggle('on', x === b)); box.dataset.box = b.dataset.box; };
+  lines.forEach((b) => ['pointerenter', 'focus', 'click'].forEach((type) => b.addEventListener(type, () => point(b))));
+
+  all('[data-copy]').forEach((b) => b.addEventListener('click', async () => {
     const code = b.previousElementSibling;
-    const ok = await navigator.clipboard.writeText(code.textContent).then(() => true, () => false);
-    if (!ok) getSelection().selectAllChildren(code);
-    b.textContent = ok ? 'Copied' : 'Press ⌘C';
-    setTimeout(() => { b.textContent = 'Copy'; }, 1800);
+    try { await navigator.clipboard.writeText(code.textContent); b.textContent = 'Copied'; }
+    catch { getSelection().selectAllChildren(code); b.textContent = 'Press ⌘C'; }
+    setTimeout(() => { b.textContent = 'Copy'; }, 2000);
   }));
 })();

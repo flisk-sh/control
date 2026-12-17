@@ -13,6 +13,6 @@ There is no download yet. Build either one from source.
 
 ## Key pages
 
-- [Home](https://control.flisk.si/): overview and an illustrated demo
+- [Home](https://control.flisk.si/): overview, with a demo that plays in the page and does not listen
 - [Flisk Browser source](https://github.com/flisk-sh/browser)
 - [Mac app source and issues](https://github.com/flisk-sh/control)

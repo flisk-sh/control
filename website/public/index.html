@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Flisk Control: say it, and your Mac does it</title>
-<meta name="description" content="Voice control for your whole Mac, and built into Flisk Browser. Say it or type it, and it clicks and types for you. Free and open source.">
+<meta name="description" content="Voice control for every app on your Mac. It clicks and types for you, takes no pictures of your screen, and asks before it sends. Free and open source.">
 <meta name="theme-color" content="#f4faf6">
 <link rel="canonical" href="https://control.flisk.si/">
 <link rel="icon" type="image/svg+xml" href="/logo.svg">
@@ -13,196 +13,142 @@
 <meta property="og:site_name" content="Flisk Control">
 <meta property="og:url" content="https://control.flisk.si/">
 <meta property="og:title" content="Flisk Control: say it, and your Mac does it">
-<meta property="og:description" content="One app for your whole Mac, and the same thing built into Flisk Browser. Free and open source.">
-<meta property="og:image" content="https://control.flisk.si/media/og.png?v=2">
+<meta property="og:description" content="Voice control for every app on your Mac. No pictures of your screen, and it asks before it sends. Free and open source.">
+<meta property="og:image" content="https://control.flisk.si/media/og.png?v=3">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <!-- data-flisk-bar-font: the bar uses our font, so no visitor is sent to Google Fonts -->
+<link rel="preload" href="/fonts/Mona-Sans.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/site.css" data-flisk-bar-font>
 <script defer data-domain="control.flisk.si" src="https://flisk.sh/a.js"></script>
 <script src="https://flisk.si/assets/bar.js" data-product="Flisk Control" data-icon="/logo.svg" data-text="Say it, and your Mac does it." defer></script>
+<script src="/art.js" defer></script>
 <script src="/site.js" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-<header>
-<nav class="wrap" aria-label="Site">
-<a href="#mac">Mac app</a>
-<a href="#browser">Browser</a>
-<a href="#private">Privacy</a>
-<a href="#install">Install</a>
-</nav>
-</header>
-
 <main id="main">
-<div class="wrap hero">
-<h1>Say it. <span>Your Mac does it.</span></h1>
-<div class="intro">
-<p class="lede">Flisk Control clicks and types for you, in all your apps or in Flisk Browser. Free and open source.</p>
-<p class="actions"><a class="button primary" href="#get-app">Get the Mac app</a><a class="button" href="#get-browser">Get Flisk Browser</a></p>
+<section class="hero" id="top">
+<canvas class="art" id="art"></canvas>
+<div class="stage">
+<div class="pitch">
+<h1><span>Say it.</span> <span>Your Mac</span> <span>does it.</span></h1>
+<p class="lede">Voice control for every app on your Mac. It clicks and types for you, and asks before it sends anything.</p>
+<p class="actions"><a class="button primary" href="#get-app">Get the Mac app</a><a class="button" href="https://github.com/flisk-sh/control">See the code</a></p>
 </div>
-<div class="say">
-<h2 id="try">Pick something to say</h2>
-<div class="phrases" role="group" aria-labelledby="try">
-<button type="button" aria-pressed="false" data-say="reply">“Reply that Friday at 3 works”</button>
-<button type="button" aria-pressed="false" data-say="archive">“Click Archive”</button>
-<button type="button" aria-pressed="false" data-say="form">“Book it for Ada Novak, Ljubljana”</button>
-<button type="button" aria-pressed="false" data-say="agent">“Tell Claude to run the tests”</button>
+<div class="scene" id="scene" role="group" aria-label="Example: a person says “Tell Maya that Friday works, and send it”. Flisk Control clicks Reply, types the answer, and asks before it clicks Send.">
+<div class="mac">
+<picture data-mail="read"><source media="(max-width: 720px)" srcset="/media/app/mail-read-small.webp"><img src="/media/app/mail-read.webp" width="980" height="600" alt=""></picture>
+<picture data-mail="empty"><source media="(max-width: 720px)" srcset="/media/app/mail-empty-small.webp"><img src="/media/app/mail-empty.webp" width="980" height="600" alt=""></picture>
+<picture data-mail="typed" class="on"><source media="(max-width: 720px)" srcset="/media/app/mail-typed-small.webp"><img src="/media/app/mail-typed.webp" width="980" height="600" alt=""></picture>
+<picture data-mail="sent"><source media="(max-width: 720px)" srcset="/media/app/mail-sent-small.webp"><img src="/media/app/mail-sent.webp" width="980" height="600" alt=""></picture>
+<span class="bolt" id="bolt" data-at="send" aria-hidden="true"><img data-mood="listening" src="/media/app/bolt-listening.webp" width="52" height="52" alt=""><img data-mood="thinking" src="/media/app/bolt-thinking.webp" width="52" height="52" alt=""><img data-mood="acting" src="/media/app/bolt-acting.webp" width="52" height="52" alt=""><img data-mood="asking" class="on" src="/media/app/bolt-asking.webp" width="52" height="52" alt=""></span>
 </div>
-<button class="stop" id="stop" type="button" disabled><kbd>esc</kbd><kbd>esc</kbd> Stop it</button>
+<div class="hud">
+<img data-hud="listen0" src="/media/app/hud-listen0.webp" width="440" height="76" alt="">
+<img data-hud="listen1" src="/media/app/hud-listen1.webp" width="440" height="76" alt="">
+<img data-hud="listen2" src="/media/app/hud-listen2.webp" width="440" height="76" alt="">
+<img data-hud="think" src="/media/app/hud-think.webp" width="440" height="76" alt="">
+<img data-hud="reply" src="/media/app/hud-reply.webp" width="440" height="76" alt="">
+<img data-hud="type" src="/media/app/hud-type.webp" width="440" height="117" alt="">
+<img data-hud="ask" class="on" src="/media/app/hud-ask.webp" width="440" height="162" alt="">
+<img data-hud="done" src="/media/app/hud-done.webp" width="440" height="76" alt="">
+<img data-hud="no" src="/media/app/hud-no.webp" width="440" height="76" alt="">
+<button class="yesno no" type="button" data-answer="no" disabled>No, do not click Send</button>
+<button class="yesno yes" type="button" data-answer="yes" disabled>Yes, click Send</button>
+<button class="again" id="again" type="button" hidden>Play it again</button>
 </div>
-<div class="screen" id="demo">
-<p class="menubar" aria-hidden="true"><img src="/bolt.svg" alt="" width="15" height="15"><b id="app-name">Mail</b><span>File</span><span>Edit</span><span>View</span></p>
-<div class="window" aria-hidden="true">
-<p class="bar"><i></i><i></i><i></i></p>
-<div class="app" data-app="Mail">
-<p class="from"><b>Maya Ortiz</b><span>Friday</span></p>
-<p>Are we still on for Friday at 3?</p>
-<p class="keys"><span class="key" data-el="reply">Reply</span><span class="key" data-el="archive">Archive</span></p>
-<div class="field tall" data-el="draft"></div>
-<p class="keys"><span class="key" data-el="send">Send</span></p>
-</div>
-<div class="app" data-app="Safari" hidden>
-<p class="from"><b>Book a table</b><span>Two people, 19:00</span></p>
-<p class="label">Name</p>
-<div class="field" data-el="name"></div>
-<p class="label">City</p>
-<div class="field" data-el="city"></div>
-<p class="keys"><span class="key" data-el="book">Book</span></p>
-</div>
-<div class="app" data-app="Claude" hidden>
-<p class="from"><b>checkout-service</b><span>Claude</span></p>
-<p>I changed the retry in two files. What next?</p>
-<div class="field tall" data-el="prompt"></div>
+<p class="skip" id="told" role="status"></p>
 </div>
 </div>
-<div class="hud" role="group" aria-label="Flisk Control">
-<i class="dot" aria-hidden="true"></i>
-<div aria-live="off" id="live">
-<p class="state" id="state">Ready</p>
-<ol id="log"></ol>
-<p id="now">Say what you want done.</p>
-</div>
-<p class="ask" id="ask" hidden><button class="button" type="button" data-answer="no">No</button><button class="button primary" type="button" data-answer="yes">Yes</button></p>
-</div>
-<span class="pointer" id="pointer" aria-hidden="true"><img src="/bolt.svg" alt="" width="26" height="26"></span>
-</div>
-<p class="note">A demo with made-up data. It does not listen to you or touch your Mac.</p>
-</div>
+</section>
 
-<section class="wrap" id="how">
-<div class="press">
-<p class="combo" aria-hidden="true"><kbd><b>⌃</b>control</kbd><kbd><b>⌥</b>option</kbd><kbd class="space">space</kbd></p>
+<section id="private">
+<div class="wrap reads">
 <div>
-<h2>Press once, then just talk</h2>
-<p class="lede">Control, Option and Space. There is nothing to hold: it starts when you pause. If those keys switch your keyboard language, add Command.</p>
-</div>
-</div>
-<ol class="moods">
-<li data-mood="listening"><img src="/bolt.svg" alt="" width="34" height="34"><h3>It listens</h3><p>Flisk turns your speech into text. Or type what you want.</p></li>
-<li data-mood="thinking"><img src="/bolt.svg" alt="" width="34" height="34"><h3>It plans</h3><p>It reads the names of buttons and fields, the way a screen reader does. Simple commands skip this step.</p></li>
-<li data-mood="acting"><img src="/bolt.svg" alt="" width="34" height="34"><h3>It acts</h3><p>The bolt flies to the spot it is about to use. Your own pointer stays where it is.</p></li>
-<li data-mood="asking"><img src="/bolt.svg" alt="" width="34" height="34"><h3>You decide</h3><p>It asks before it sends, deletes, pays or shares. No answer means no.</p></li>
+<h2>It reads names, not pictures of your screen</h2>
+<p class="lede">When a request needs the AI, it gets your words and this list. Point at a line to see what it stands for.</p>
+<ol class="list" id="list">
+<li class="plain">App: Mail</li>
+<li class="plain">Window: Friday</li>
+<li><button type="button" data-box="reply">[1] button "Reply"</button></li>
+<li><button type="button" data-box="archive">[2] button "Archive"</button></li>
+<li><button type="button" data-box="from">[3] text "Maya Ortiz"</button></li>
+<li><button type="button" data-box="body">[4] text "Are we still on for Friday at 3? I can book the small room…"</button></li>
+<li><button type="button" data-box="field">[5] field "Message" = "Friday at 3 works for me." (focused)</button></li>
+<li><button type="button" data-box="send" class="on">[6] button "Send"</button></li>
 </ol>
-</section>
-
-<section class="wrap" id="mac">
-<h2>The Mac app, for all your apps</h2>
-<p class="lede">It lives in the menu bar and works in the app you have in front: Mail, Notes, your editor.</p>
-<ul class="facts">
-<li><h3>One permission to click</h3><p>Accessibility is how macOS lets an app read button names and press them for you. You can take it back at any time.</p></li>
-<li><h3>A dry run</h3><p>Turn it on to see what it would click and type, while it does nothing.</p></li>
-<li><h3>Esc twice stops it</h3><p>Everything stops at once, including the voice.</p></li>
-</ul>
-</section>
-
-<section class="wrap" id="browser">
-<div class="split">
-<div>
-<h2>Flisk Browser has it built in</h2>
-<p class="lede">Press the sound wave in the toolbar and talk. It is enough if you only need it for websites.</p>
-<ul class="ticks">
-<li>No second app, and no extension that can read every page you open</li>
-<li>No Accessibility permission, because it works inside the page</li>
-<li>It cannot see inside frames from other sites, or things drawn on a canvas</li>
-</ul>
 </div>
+<div class="shown"><div class="sheet"><img src="/media/app/mail-typed-small.webp" width="390" height="590" loading="lazy" alt="A sample mail window with a message from Maya Ortiz and a reply ready to send."><i class="box" id="box" data-box="send"></i></div></div>
+</div>
+<div class="wrap sides">
+<div>
+<h3>What leaves your Mac</h3>
+<p>The sound of your words, to become text. Flisk does not keep it, and silence is not sent. If you type, no sound is sent.</p>
+<p>Your words and that list, only when a request needs the AI. The free Flisk AI can include outside providers of free models, so do not use it with a private window in front.</p>
+</div>
+<div>
+<h3>What never does</h3>
+<p>Pictures of your screen. None are taken.</p>
+<p>Password fields. They are never read and never typed into. A password shown as plain text looks like any other text, so hide it first.</p>
+</div>
+</div>
+</section>
+
+<section id="how">
+<div class="wrap">
+<h2>You stay in charge</h2>
+<div class="tiles">
+<div class="tile wide lit">
+<img class="panel" src="/media/app/hud-ask.webp" width="440" height="162" loading="lazy" alt="The panel asks: Shall I? Click “Send” in Mail? No or Yes.">
+<div><h3>It asks first</h3><p>Before it sends, deletes, pays or shares. No answer means no.</p></div>
+</div>
+<div class="tile">
+<p class="keys" role="img" aria-label="Control, Option and Space"><kbd><b>⌃</b>control</kbd><kbd><b>⌥</b>option</kbd><kbd class="space">space</kbd></p>
+<div><h3>Press once, then talk</h3><p>Nothing to hold. Esc twice stops it. If the keys switch your keyboard language, add Command.</p></div>
+</div>
+<div class="tile" id="models">
+<img class="panel" src="/media/app/ai.webp" width="330" height="168" loading="lazy" alt="The AI setting: Flisk free AI, Claude signed in on this Mac, Claude with an API key, or Ollama on this Mac.">
+<div><h3>Pick the AI, or use none</h3><p>The free one needs no key and has a daily limit. “Scroll down” and “click Save” need no AI at all.</p></div>
+</div>
+<div class="tile wide glow">
+<img class="panel" src="/media/app/hud-dry.webp" width="440" height="120" loading="lazy" alt="The panel in a dry run: Would click Reply in Mail. Would click Send in Mail.">
+<div><h3>Try it with no risk</h3><p>A dry run shows every click and every word it would type, and does nothing.</p></div>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band" id="browser">
+<div class="wrap">
+<h2>Only need it for websites?</h2>
+<p class="lede">It is already inside Flisk Browser. Press the sound wave in the toolbar and talk. No extension and no Accessibility permission.</p>
+<p class="actions"><a class="button" href="#get-browser">Get Flisk Browser</a></p>
 <img class="shot" src="/media/browser.webp" width="1600" height="1025" loading="lazy" alt="Flisk Browser on a GitHub page. The Control panel shows the request “open pull requests” and the result: Clicked “Pull requests”.">
 </div>
 </section>
 
-<section class="wrap" id="ask-it">
-<h2>Things to ask</h2>
-<div class="asks">
-<div>
-<h3>Right away, with no planning AI</h3>
-<ul class="quick"><li>“Scroll down”</li><li>“Undo”</li><li>“Click Save”</li><li>“Open a new tab”</li><li>“Open github.com”</li></ul>
-</div>
-<div>
-<h3>Planned by the AI you pick</h3>
-<dl class="planned">
-<div><dt>“Reply that Friday works”</dt><dd>It writes the reply. You say Yes before it goes out.</dd></div>
-<div><dt>“Fill in my name and city”</dt><dd>Say them too. It finds the fields by name and types in them.</dd></div>
-<div><dt>“What is this page about?”</dt><dd>It answers in words.</dd></div>
-</dl>
-</div>
-</div>
-<p class="note">How well a longer request goes depends on the AI you pick and on the page or app.</p>
-</section>
-
-<section class="wrap" id="private">
-<div class="private">
-<h2>What is sent, and what is not</h2>
-<div class="sides">
-<div>
-<h3>Leaves your Mac</h3>
-<ul>
-<li><b>The sound of your words,</b> to become text. Flisk does not keep it. Silence is not sent, and typing sends no sound.</li>
-<li><b>Your words and the text on screen,</b> when a request needs the AI: the names and text of the controls on the page or in the front window.</li>
-</ul>
-</div>
-<div>
-<h3>Never sent</h3>
-<ul>
-<li><b>Pictures of your screen.</b> None are taken.</li>
-<li><b>Password fields.</b> They are never read and never typed into. A password shown as plain text looks like any other text, so hide it first.</li>
-<li><b>Private windows in Flisk Browser.</b> It does not listen there and never uses an AI.</li>
-</ul>
-</div>
-</div>
-<p class="aside">The free Flisk AI can include outside providers of free models. For private things, type, and use a model on your own Mac. The Mac app reads the window in front, so do not use the free AI with a private window open.</p>
-</div>
-</section>
-
-<section class="wrap aside-left" id="models">
-<h2>Choose the AI, or use none</h2>
-<dl class="models">
-<div><dt>Flisk, free</dt><dd>On from the start, with no key. Everyone shares one free daily allowance, so it can run out.</dd></div>
-<div><dt>Claude</dt><dd>The Claude Code you are signed in to on your Mac, with the plan you already have. Or an API key from Anthropic.</dd></div>
-<div><dt>On your Mac</dt><dd>A local model through Ollama. If you type, nothing leaves the Mac.</dd></div>
-<div><dt>No AI</dt><dd>Simple commands run on the Mac.</dd></div>
-</dl>
-</section>
-
-<section class="wrap" id="compare">
+<section id="compare">
+<div class="wrap">
 <h2>Flisk Control or Freefall?</h2>
-<p class="lede">Freefall gave us the idea, and it does more. Ours is smaller and sends no pictures.</p>
+<p class="lede">Freefall gave us the idea, and it does more. The big difference is what the AI gets to see.</p>
 <div class="table"><table>
-<thead><tr><th scope="col"></th><th scope="col">Flisk Control</th><th scope="col"><a href="https://freefall.run">Freefall</a></th></tr></thead>
+<thead><tr><th scope="col"><span class="skip">Question</span></th><th scope="col">Flisk Control</th><th scope="col"><a href="https://freefall.run">Freefall</a></th></tr></thead>
 <tbody>
-<tr><th scope="row">Where it lives</th><td data-col="Flisk Control">A Mac app, and built into Flisk Browser</td><td data-col="Freefall">A Mac app</td></tr>
-<tr><th scope="row">What the AI gets</th><td data-col="Flisk Control">Names and text of controls</td><td data-col="Freefall">Pictures of your screen</td></tr>
-<tr><th scope="row">Can see images</th><td data-col="Flisk Control">No</td><td data-col="Freefall">Yes</td></tr>
-<tr><th scope="row">AI without your own key</th><td data-col="Flisk Control">Yes, with no key or sign-up, up to a daily limit</td><td data-col="Freefall">With a local model or a ChatGPT plan</td></tr>
-<tr><th scope="row">AI choices</th><td data-col="Flisk Control">Flisk, Claude, Ollama</td><td data-col="Freefall">OpenAI, Anthropic, Gemini, OpenRouter, local and more</td></tr>
-<tr><th scope="row">Runs on</th><td data-col="Flisk Control">macOS 14 or later</td><td data-col="Freefall">macOS 14 or later, with Windows and Linux previews</td></tr>
-<tr><th scope="row">Licence</th><td data-col="Flisk Control">MIT</td><td data-col="Freefall">MIT</td></tr>
+<tr><th scope="row">What the AI gets</th><td>Names and text of controls</td><td>Pictures of your screen</td></tr>
+<tr><th scope="row">Can see images</th><td>No</td><td>Yes</td></tr>
+<tr><th scope="row">AI without your own key</th><td>Yes, with no sign-up, up to a daily limit</td><td>With a local model or a ChatGPT plan</td></tr>
+<tr><th scope="row">AI choices</th><td>Flisk, Claude, Ollama</td><td>OpenAI, Anthropic, Gemini, OpenRouter, local and more</td></tr>
+<tr><th scope="row">Runs on</th><td>macOS 14 or later, and inside Flisk Browser</td><td>macOS 14 or later, with Windows and Linux previews</td></tr>
+<tr><th scope="row">Licence</th><td>MIT</td><td>MIT</td></tr>
 </tbody></table></div>
 <p class="note">From Freefall’s README, December 2026. Something wrong? <a href="https://github.com/flisk-sh/control/issues">Tell us</a>.</p>
+</div>
 </section>
 
-<section class="wrap aside-left" id="faq">
+<section id="faq">
+<div class="wrap faq">
 <h2>Questions</h2>
 <div>
 <details><summary>Which one do I need?</summary><p>For websites, Flisk Browser is enough, because Control is already in it. For your other apps, use the Mac app. You can use both. While the Mac app is open, the talk keys go to it, so press the sound wave button to use the one in the browser.</p></details>
@@ -213,29 +159,34 @@
 <details><summary>Which languages can I speak?</summary><p>Many, and you do not have to choose one first. We tried English and Ukrainian. Simple commands such as “scroll down” work in English, Ukrainian and Russian without AI. Other languages go through the AI.</p></details>
 <details><summary>What can it not do?</summary><p>It cannot see pictures, drag things, or use pages and apps that hide their buttons from screen readers.</p></details>
 </div>
+</div>
 </section>
 
-<section class="wrap" id="install">
-<h2>Build it today</h2>
-<p class="lede">There is no ready-made download yet, so you build it on your Mac. It is two commands.</p>
+<section class="band" id="install">
+<div class="wrap">
+<h2>Get it on your Mac</h2>
+<p class="lede">There is no ready-made download yet, so you build it yourself with two commands.</p>
 <div class="builds">
 <div>
 <h3 id="get-app">The Mac app</h3>
 <p>You need macOS 14 or later, Apple's Command Line Tools and <code>brew install librsvg</code>.</p>
-<div class="command"><code>git clone https://github.com/flisk-sh/control ~/flisk-control</code><button class="button" type="button" data-copy>Copy</button></div>
-<div class="command"><code>cd ~/flisk-control &amp;&amp; bash scripts/bundle.sh &amp;&amp; open "build/Flisk Control.app"</code><button class="button" type="button" data-copy>Copy</button></div>
+<div class="command"><code>git clone https://github.com/flisk-sh/control ~/flisk-control</code><button type="button" data-copy>Copy</button></div>
+<div class="command"><code>cd ~/flisk-control &amp;&amp; bash scripts/bundle.sh &amp;&amp; open "build/Flisk Control.app"</code><button type="button" data-copy>Copy</button></div>
 </div>
 <div>
 <h3 id="get-browser">Flisk Browser, with Control inside</h3>
 <p>You need Apple's Command Line Tools and <a href="https://bun.sh">Bun</a>.</p>
-<div class="command"><code>git clone https://github.com/flisk-sh/browser ~/flisk-browser</code><button class="button" type="button" data-copy>Copy</button></div>
-<div class="command"><code>cd ~/flisk-browser/mac &amp;&amp; sh build.sh &amp;&amp; open build/browser.app</code><button class="button" type="button" data-copy>Copy</button></div>
+<div class="command"><code>git clone https://github.com/flisk-sh/browser ~/flisk-browser</code><button type="button" data-copy>Copy</button></div>
+<div class="command"><code>cd ~/flisk-browser/mac &amp;&amp; sh build.sh &amp;&amp; open build/browser.app</code><button type="button" data-copy>Copy</button></div>
 </div>
 </div>
-<p class="note">Each one asks for the permissions it needs.</p>
+</div>
 </section>
 </main>
 
-<footer class="wrap">Part of <a href="https://flisk.sh">Flisk</a> · <a href="https://github.com/flisk-sh/browser">Browser source</a> · <a href="https://github.com/flisk-sh/control">Mac app source</a> · <a href="https://discord.gg/qMu5Xn8Kaq">Discord</a> · Inspired by <a href="https://github.com/walidboulanouar/freefall">Freefall</a></footer>
+<footer class="wrap">
+<nav aria-label="Site"><a href="#private">Privacy</a><a href="#browser">Browser</a><a href="#compare">Compare</a><a href="#faq">Questions</a><a href="#install">Install</a></nav>
+<p>Part of <a href="https://flisk.sh">Flisk</a>. Inspired by <a href="https://github.com/walidboulanouar/freefall">Freefall</a>. The mail windows are samples with made-up people. The panels are the app’s own. <a href="https://discord.gg/qMu5Xn8Kaq">Join us on Discord</a>.</p>
+</footer>
 </body>
 </html>
