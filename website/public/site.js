@@ -36,7 +36,7 @@
   const open = (yes) => all('[data-answer]', scene).forEach((b) => { b.disabled = !yes; });
   const ask = () => {
     hud('ask'); mood('asking'); open(true);
-    patience = setTimeout(() => answer('no'), 30000);      // the app gives up after 30 seconds too
+    patience = setTimeout(() => { void answer('no'); }, 30000);      // the app gives up after 30 seconds too
   };
   const answer = async (a) => {
     clearTimeout(patience);
@@ -57,7 +57,7 @@
       [1300, () => hud('listen2')],
       [900, () => { hud('think'); mood('thinking'); }],
       [750, () => { hud('reply'); mood('acting'); bolt.dataset.at = 'reply'; }],
-      [500, () => { press(); mail('empty'); }],
+      [500, () => { void press(); mail('empty'); }],
       [650, () => { hud('type'); bolt.dataset.at = 'field'; }],
       [1350, () => { typed.classList.add('typing', 'on'); }],
       [550, () => { typed.classList.remove('typing'); mail('typed'); bolt.dataset.at = 'send'; }],
@@ -65,11 +65,11 @@
     ];
     for (const [ms, step] of steps) { if (me !== round) return; step(); await wait(ms); }
   };
-  scene.addEventListener('click', (e) => { const b = e.target.closest('[data-answer]'); if (b) answer(b.dataset.answer); });
-  scene.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('[data-answer]', scene).disabled) answer('no'); });
-  again.addEventListener('click', play);
+  scene.addEventListener('click', (e) => { const b = e.target.closest('[data-answer]'); if (b) void answer(b.dataset.answer); });
+  scene.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('[data-answer]', scene).disabled) void answer('no'); });
+  again.addEventListener('click', () => { void play(); });
   mail('read'); hud('listen0'); mood('listening'); bolt.dataset.at = 'rest';
-  const start = new IntersectionObserver(([e]) => { if (e.isIntersecting) { start.disconnect(); play(); } }, { threshold: 0.4 });
+  const start = new IntersectionObserver(([e]) => { if (e.isIntersecting) { start.disconnect(); void play(); } }, { threshold: 0.4 });
   start.observe(scene);
 
   // Point at a line of the list, and the window shows which control it is
