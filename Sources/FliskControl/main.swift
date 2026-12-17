@@ -9,10 +9,11 @@ import AppKit
   exit(0)
 }
 
+#if TESTING
 if CommandLine.arguments.contains("--say") {
   // Parent 1 means macOS launched the app (`open --args`), which would hand our Accessibility permission to whoever asked.
   if getppid() == 1 { print("failed: --say only works when the program is run directly."); exit(1) }
   runCLI(CommandLine.arguments)
-} else {
-  MainActor.assumeIsolated { startApp() }
 }
+#endif
+MainActor.assumeIsolated { startApp() }

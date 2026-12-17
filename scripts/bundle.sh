@@ -15,12 +15,12 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$tmp/AppIcon.iconset"
 bin="$app/Contents/MacOS/FliskControl"
 if $release; then
   for arch in arm64 x86_64; do
-    OUT="build/bundle-$arch" ARCH="$arch" OPT=-O ONLY=app bash scripts/compile.sh
+    OUT="build/bundle-$arch" ARCH="$arch" OPT=-O ONLY=app TESTING=0 bash scripts/compile.sh
   done
   lipo -create build/bundle-arm64/FliskControl build/bundle-x86_64/FliskControl -output "$bin"
 else
   arch="$(uname -m)"
-  OUT="build/bundle-$arch" ONLY=app bash scripts/compile.sh
+  OUT="build/bundle-$arch" ONLY=app TESTING=0 bash scripts/compile.sh
   cp "build/bundle-$arch/FliskControl" "$bin"
 fi
 

@@ -16,9 +16,10 @@ You need the Command Line Tools and `rsvg-convert` (`brew install librsvg`). Swi
 
 Try it without the menu-bar app:
 
-    build/bundle-arm64/FliskControl --say "open Notes" --dry-run
+    scripts/compile.sh
+    build/bin/FliskControl --say "open Notes" --dry-run
 
-Flags: `--target-pid N`, `--dry-run`, `--base-url URL`, `--model M`, `--key-file PATH`. It prints one line per step and asks y/n on stdin before anything risky. Exit code 0 means finished, 1 failed, 2 stopped or declined.
+The app that `bundle.sh` builds does not take these flags. Flags: `--target-pid N`, `--dry-run`, `--base-url URL`, `--model M`, `--key-file PATH`. It prints one line per step and asks y/n on stdin before anything risky. Exit code 0 means finished, 1 failed, 2 stopped or declined.
 
 ## First run
 

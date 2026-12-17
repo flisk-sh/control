@@ -47,6 +47,7 @@ public func judge(_ action: Action, on screen: Screen, request: String) -> Verdi
     let ask = Verdict.confirm("Press \(raw) in \(app)?")
     if careful(screen.bundleID) { return ask }
     let plain = c.mods.subtracting(["shift"]).isEmpty            // shift+return still sends in most apps
+    if c.mods == ["cmd"] && c.key == "w" { return saidOne(request, closeWords) ? .allow : .confirm("Close this window in \(app)?") }
     // Anything with cmd or ctrl can be an app's own send or delete shortcut: only a short list of safe ones goes through.
     if !c.mods.isDisjoint(with: ["cmd", "ctrl"]) {
       let tabs = c.mods.subtracting(["shift"]) == ["ctrl"] && c.key == "tab"
@@ -57,7 +58,8 @@ public func judge(_ action: Action, on screen: Screen, request: String) -> Verdi
     }
     // Delete and single letters are an app's own shortcuts outside a text field: mail is archived or deleted that way.
     let typing = screen.elements.first { $0.focused }?.role == "field"
-    if !typing && (c.key == "delete" || c.key == "backspace" || c.key == "forwarddelete" || c.key.count == 1) && !saidOne(request, deleteWords) { return ask }
+    let erases = ["delete", "backspace", "forwarddelete"].contains(c.key)
+    if !typing && (erases || c.key.count == 1) && !namedKey(c.key, request) && !(erases && saidOne(request, deleteWords)) { return ask }
     if c.key == "return" && !plain { return ask }
     if plain && (c.key == "return" || c.key == "space") {
       let focused = screen.elements.first { $0.focused }
@@ -99,7 +101,13 @@ public func judge(_ action: Action, on screen: Screen, request: String) -> Verdi
 }
 
 private let pasteWords: Set<String> = Set(tokens("paste встав вставь вставить вставити plak coller pegar einfügen incolla wklej colar"))
+private let closeWords: Set<String> = Set(tokens("close закрий закрой закрити закрыть"))
 private let deleteWords: Set<String> = Set(tokens("delete remove erase clear backspace видали видалити удали удалить сотри зітри"))
+/// "press k", "hit delete": the person named this very key.
+private func namedKey(_ key: String, _ request: String) -> Bool {
+  request.range(of: #"\b(press|hit|натисни|нажми)\s+(the\s+|key\s+|letter\s+)*"# + NSRegularExpression.escapedPattern(for: key) + #"(?![\p{L}\p{N}])"#,
+                options: [.regularExpression, .caseInsensitive]) != nil
+}
 private func saidOne(_ request: String, _ words: Set<String>) -> Bool { tokens(request).contains(where: words.contains) }
 
 private let passwordNo = "I will not type into a password field."

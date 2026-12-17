@@ -172,6 +172,15 @@ public final class AXScreenReader: ScreenReader, @unchecked Sendable {
                           value: "(hidden)", secure: true, focused: true, text: false))
     }
 
+    // Big apps overflow the list before it reaches the box being typed in, and then every word typed there is asked about.
+    if let f = AX.element(appEl, "AXFocusedUIElement"), !AX.isSecure(f), !drafts.contains(where: { CFEqual($0.el, f) }),
+       Self.shortRole(AX.string(f, "AXRole") ?? "", AX.string(f, "AXSubrole") ?? "") == "field" {
+      AXUIElementSetMessagingTimeout(f, 0.25)
+      let label = Self.clean(AX.string(f, "AXTitle") ?? AX.string(f, "AXDescription") ?? "")
+      let value = Self.looksSecret(label) ? "(hidden)" : quiet ? "" : Self.readValue(f, "field")
+      drafts.append(Draft(el: f, role: "field", label: label, value: value, secure: false, focused: true, text: false))
+    }
+
     var elements: [Element] = [], map: [Int: Entry] = [:]
     let named = Set(drafts.filter { !$0.text }.map(\.label))       // a caption that only repeats a control's name adds nothing
     for d in drafts where !(d.text && named.contains(d.label)) && !(d.label.isEmpty && d.role != "field" && d.role != "checkbox") {

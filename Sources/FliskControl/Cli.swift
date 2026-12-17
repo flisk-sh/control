@@ -1,6 +1,7 @@
 // Headless mode for testing: flisk-control --say "open Notes" [--dry-run] [--target-pid N] [--base-url URL] [--model M] [--key-file PATH]
 // One line per event. A confirmation is asked on stdin as y/n; end of input means no.
 // Exit code: 0 finished, 1 failed, 2 stopped or declined. There is no flag that skips confirmations.
+#if TESTING
 import Foundation
 import TalkCore
 import TalkMac
@@ -82,3 +83,4 @@ func runCLI(_ args: [String]) -> Never {
   }
   dispatchMain()
 }
+#endif

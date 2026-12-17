@@ -10,8 +10,11 @@ public func instant(_ heard: String, screen: Screen?) -> Action? {
   if let a = fixed[low] { return a }
   if let e = spokenElsewhere.first(where: { low.range(of: $0.0, options: .regularExpression) != nil }) { return fixed[e.1] }
   if let rest = without(newTabThen, c) { return place(rest) }                       // "open new tab, docs.new": an address makes its own tab
-  if let rest = after("press", c) { return combo(rest) }
+  if let rest = after("press", c) { return combo(rest) ?? clicking(rest, screen) }   // "press send" is the Send button
+  if let rest = after("hit", c), let key = combo(rest) { return key }
+  if let rest = after("tap", c) { return clicking(rest, screen) }
   if let rest = without(openVerb, c), let app = appNames[fold(rest)] { return .open(app: app) }
+  if let rest = without(openVerb, c), let name = namedApp(rest) { return .open(app: appNames[fold(name)] ?? name) }
   if let rest = after("open", c) { return place(rest) ?? opening(rest) }
   if let rest = after("click", c) { return clicking(rest, screen) }
   if let rest = without(openVerb, c) { return place(rest) }   // in another language only what is known, the rest is for the AI
@@ -29,6 +32,16 @@ public enum Spoken {
     let w = t.lowercased().split { !$0.isLetter && $0 != "'" }.joined(separator: " ")
     self = Self.yesWords.contains(w) ? .yes : Self.noWords.contains(w) ? .no : .other
   }
+  /// "Stop" and "never mind" on their own ask for nothing, so they are not sent to the AI.
+  public static func isStop(_ t: String) -> Bool {
+    stopWords.contains(t.lowercased().split { !$0.isLetter && $0 != "'" }.joined(separator: " "))
+  }
+  private static let stopWords: Set<String> = ["stop", "stop listening", "never mind", "стоп", "зупинись", "досить", "годі", "хватит", "остановись", "stopp"]
+  /// "Sure" or "давай" is too casual to be a yes, and is not a new request either: keep the question and keep listening.
+  public static func isVague(_ t: String) -> Bool {
+    vagueWords.contains(t.lowercased().split { !$0.isLetter && $0 != "'" }.joined(separator: " "))
+  }
+  private static let vagueWords: Set<String> = ["ok", "okay", "sure", "alright", "all right", "fine", "si", "добре", "гаразд", "давай", "ага", "угу", "хорошо", "ладно"]
   // A yes has to be meant: fillers like "ok" come out of any video.
   private static let yesWords: Set<String> = ["yes", "yeah", "yep", "yes please", "yes do it", "do it", "yes send it", "так", "так так", "так давай", "так роби", "так відправ", "так надішли", "да", "да да", "да отправь", "да давай", "ja", "oui", "sí"]
   private static let noWords: Set<String> = ["no", "nope", "no thanks", "cancel", "don't", "ні", "не треба", "скасуй", "нет", "не надо", "nee", "nein", "non", "stop", "never mind", "стоп", "зупинись", "досить", "хватит"]
@@ -62,7 +75,14 @@ private let fixed: [String: Action] = {
   for p in ["previous tab", "prev tab"] { m[p] = .press("ctrl+shift+tab") }
   for p in ["new tab", "open a new tab", "open new tab"] { m[p] = .press("cmd+t") }
   for p in ["close tab", "close this tab", "close the tab", "close current tab"] { m[p] = .press("cmd+w") }
-  for p in ["copy", "copy it", "copy that", "copy this"] { m[p] = .press("cmd+c") }
+  for p in ["copy", "copy it", "copy that", "copy this", "скопіюй", "скопируй"] { m[p] = .press("cmd+c") }
+  for p in ["встав", "вставити", "вставь"] { m[p] = .press("cmd+v") }
+  for p in ["виділи все", "выдели все", "выдели всё"] { m[p] = .press("cmd+a") }
+  for p in ["undo that", "undo it"] { m[p] = .press("cmd+z") }
+  for p in ["redo that", "redo it"] { m[p] = .press("cmd+shift+z") }
+  for (way, d) in [("down", Direction.down), ("up", .up)] {
+    for p in ["page \(way)", "scroll \(way) a bit", "scroll \(way) a little", "scroll \(way) more", "scroll \(way) again"] { m[p] = .scroll(d) }
+  }
   return m
 }()
 
@@ -80,8 +100,8 @@ public func tidySpeech(_ heard: String) -> String {
 
 /// Commands in Ukrainian and Russian that need no AI, so they happen at once.
 private let spokenElsewhere: [(String, String)] = [
-  (#"^(?:прокрути|прокрутити|гортай|скроль|листай|пролистай)?\s*(?:сторінку\s+|страницу\s+)?(?:вниз|донизу|нижче|ниже)$"#, "scroll down"),
-  (#"^(?:прокрути|прокрутити|гортай|скроль|листай|пролистай)?\s*(?:сторінку\s+|страницу\s+)?(?:вгору|догори|вверх|вище|выше)$"#, "scroll up"),
+  (#"^(?:прокрути|прокрутити|гортай|скроль|листай|пролистай)?\s*(?:(?:ще|трохи|трошки|еще|ещё|немного|чуть)\s+)*(?:сторінку\s+|страницу\s+)?(?:(?:ще|трохи|трошки|еще|ещё|немного|чуть)\s+)*(?:вниз|донизу|нижче|ниже)$"#, "scroll down"),
+  (#"^(?:прокрути|прокрутити|гортай|скроль|листай|пролистай)?\s*(?:(?:ще|трохи|трошки|еще|ещё|немного|чуть)\s+)*(?:сторінку\s+|страницу\s+)?(?:(?:ще|трохи|трошки|еще|ещё|немного|чуть)\s+)*(?:вгору|догори|вверх|вище|выше)$"#, "scroll up"),
   (#"^(?:повернись|повернутися|вернись|іди|иди)?\s*назад$"#, "go back"), (#"^(?:іди|иди)?\s*впер[её]д$"#, "go forward"),
   (#"^(?:відкр\p{L}*|откр\p{L}*)?\s*нов\p{L}+ вкладк\p{L}+$"#, "new tab"), (#"^закр\p{L}+ (?:цю |эту )?вкладк\p{L}+$"#, "close tab"),
   (#"^(?:наступн|следующ)\p{L}+ вкладк\p{L}+$"#, "next tab"), (#"^(?:попередн|предыдущ)\p{L}+ вкладк\p{L}+$"#, "previous tab"),
@@ -113,6 +133,13 @@ private let appNames: [String: String] = ["хром": "Google Chrome", "гугл
 private func place(_ name: String) -> Action? {
   if case .openURL(let u)? = opening(name) { return .openURL(u) }
   return sites[fold(name)].map { .openURL($0) }
+}
+
+/// "the Notes app", "програму Телеграм": the person said it is an app, so the rest is its name.
+private func namedApp(_ s: String) -> String? {
+  let t = s.replacingOccurrences(of: #"^(?:the\s+)?(?=.+\s+(?:app|application)$)|\s+(?:app|application)$|^(?:застосунок|програму|додаток|приложение|программу)\s+"#,
+                                 with: "", options: [.regularExpression, .caseInsensitive])
+  return t == s || t.isEmpty || t.lowercased() == "the" ? nil : t
 }
 
 // MARK: cleaning
@@ -241,7 +268,7 @@ private func opening(_ raw: String) -> Action? {
   guard !r.isEmpty else { return nil }
   let lower = r.lowercased()
   if (lower.hasPrefix("http://") || lower.hasPrefix("https://")) && !r.contains(where: \.isWhitespace) { return .openURL(r) }
-  let spoken = r.replacingOccurrences(of: " dot ", with: ".", options: .caseInsensitive)
+  let spoken = r.replacingOccurrences(of: " dot ", with: ".", options: .caseInsensitive).replacingOccurrences(of: " slash ", with: "/", options: .caseInsensitive)
   if spoken.range(of: #"^([A-Za-z0-9-]+\.)+[A-Za-z]{2,}(/\S*)?$"#, options: .regularExpression) != nil {
     let tld = spoken.split(separator: "/")[0].split(separator: ".").last!.lowercased()
     return notFiles.contains(tld) ? nil : .openURL("https://" + spoken)

@@ -51,6 +51,8 @@ func describe(_ action: Action, screen: Screen?, dryRun: Bool) -> String? {
 func nextStep(for message: String) -> String {
   let m = message.lowercased()
   if m.contains("accessibility") { return "Allow Accessibility in System Settings, then try again." }
-  if m.contains("key") || m.contains("settings") { return "Open Settings from the menu bar icon." }
+  if m.contains("password") { return "Type that one yourself." }
+  if m.contains("system settings") { return "Then press the talk keys again." }
+  if m.contains("settings") { return "Open Settings from the menu bar icon." }
   return "Try again, or say it another way."
 }
