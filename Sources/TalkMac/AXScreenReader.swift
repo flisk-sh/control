@@ -136,6 +136,8 @@ public final class AXScreenReader: ScreenReader, @unchecked Sendable {
             }
           }
         }
+        // A secret field's own children can hold the text that was typed into it.
+        if secure || (short == "field" && Self.looksSecret(label)) { continue }
         let kids = ((v[11] as? [AXUIElement]).flatMap { $0.isEmpty ? nil : $0 }) ?? (v[10] as? [AXUIElement]) ?? []
         for k in kids.reversed() { stack.append((k, childOwner)) }
       }
@@ -232,7 +234,7 @@ public final class AXScreenReader: ScreenReader, @unchecked Sendable {
 
   /// Names that say the value is a secret even when the system does not mark the field as a password field.
   static func looksSecret(_ label: String) -> Bool {
-    label.range(of: #"pass(word|code|phrase)|secret|token|api.?key|card.?(number|no)|cvc|cvv|security code|one.?time|otp|verification code|\bpin\b"#,
+    label.range(of: #"passw|passcode|passphrase|secret|token|(api|private).?key|(recovery|seed).?(phrase|key)|credit.?card|card.?(number|num|no)|\bcvc|\bcvv|(security|verification|confirmation|sms|auth) ?code|^code$|one.?time|\botp\b|\b2fa\b|\bpin\b|\biban\b|\bssn\b|пароль|код підтверджен|код подтвержден|номер карт|contraseña|mot de passe|passwort|wachtwoord|senha"#,
                 options: [.regularExpression, .caseInsensitive]) != nil
   }
 

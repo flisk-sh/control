@@ -15,7 +15,10 @@ app="$dir/Flisk Control.app"
 tmp="$(mktemp -d)"
 
 echo "Downloading Flisk Control..."
-curl -fsSL "https://github.com/flisk-sh/control/releases/latest/download/Flisk-Control-macOS.zip" -o "$tmp/app.zip"
+curl -fsSL "https://github.com/flisk-sh/control/releases/latest/download/Flisk-Control-macOS.zip" -o "$tmp/app.zip" || {
+  echo "There is no ready-made download yet. Build it from the source instead: https://github.com/flisk-sh/control#build-it" >&2
+  exit 1
+}
 ditto -x -k "$tmp/app.zip" "$tmp/new"
 [ -x "$tmp/new/Flisk Control.app/Contents/MacOS/FliskControl" ] || { echo "The download did not contain Flisk Control.app." >&2; exit 1; }
 

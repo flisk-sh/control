@@ -10,6 +10,8 @@ public func judge(_ action: Action, on screen: Screen, request: String) -> Verdi
     return .allow
 
   case .open(let name):
+    // A "name" that is an address is opened as one, so it gets every check an address gets.
+    if let u = address(name) { return judge(.openURL(u), on: screen, request: request) }
     // Apps that can run commands or change settings need a yes unless the person named them.
     if sensitiveApps.contains(fold(name)) && !fold(request).contains(fold(name)) { return .confirm("Open \(name)?") }
     return .allow
@@ -27,6 +29,9 @@ public func judge(_ action: Action, on screen: Screen, request: String) -> Verdi
       if el.secure { return .refuse(passwordNo) }
     } else if secureFocused {
       return .refuse(passwordNo)
+    } else if !screen.elements.contains(where: { $0.focused && $0.role == "field" }) {
+      // With no text field selected the letters are keyboard shortcuts: in a mail app they archive and delete.
+      return .confirm("Type \"\(short(text, 40))\" in \(app)? No text field is selected.")
     }
     if text.count > 2000 { return .refuse("That text is too long to type. The limit is 2,000 characters.") }
     let flat = text.replacingOccurrences(of: "\r\n", with: " / ").replacingOccurrences(of: "\n", with: " / ")
@@ -46,8 +51,13 @@ public func judge(_ action: Action, on screen: Screen, request: String) -> Verdi
     if !c.mods.isDisjoint(with: ["cmd", "ctrl"]) {
       let tabs = c.mods.subtracting(["shift"]) == ["ctrl"] && c.key == "tab"
       let safe = c.mods.subtracting(["shift"]) == ["cmd"] && safeCmdKeys.contains(c.key)
+      // Paste hands the clipboard to the app, so it has to be asked for.
+      if safe && c.key == "v" && !saidOne(request, pasteWords) { return ask }
       return tabs || safe ? .allow : ask
     }
+    // Delete and single letters are an app's own shortcuts outside a text field: mail is archived or deleted that way.
+    let typing = screen.elements.first { $0.focused }?.role == "field"
+    if !typing && (c.key == "delete" || c.key == "backspace" || c.key == "forwarddelete" || c.key.count == 1) && !saidOne(request, deleteWords) { return ask }
     if c.key == "return" && !plain { return ask }
     if plain && (c.key == "return" || c.key == "space") {
       let focused = screen.elements.first { $0.focused }
@@ -87,6 +97,10 @@ public func judge(_ action: Action, on screen: Screen, request: String) -> Verdi
     return .allow
   }
 }
+
+private let pasteWords: Set<String> = Set(tokens("paste встав вставь вставить вставити plak coller pegar einfügen incolla wklej colar"))
+private let deleteWords: Set<String> = Set(tokens("delete remove erase clear backspace видали видалити удали удалить сотри зітри"))
+private func saidOne(_ request: String, _ words: Set<String>) -> Bool { tokens(request).contains(where: words.contains) }
 
 private let passwordNo = "I will not type into a password field."
 
@@ -186,7 +200,10 @@ private func clickNeedsAsk(_ label: String) -> Bool {
 private func unexpected(_ el: Element, _ label: String, _ request: String) -> Bool {
   guard el.role == "button" || el.role == "menu" else { return false }
   let known = harmless.union(tokens(request))
-  return !tokens(normalizedLabel(label)).allSatisfy(known.contains)
+  let words = tokens(normalizedLabel(label))
+  // A button that is only a symbol or an emoji says nothing we can check: "🗑" and "➤" are delete and send.
+  if words.isEmpty { return !harmlessSymbols.contains(label) }
+  return !words.allSatisfy(known.contains)
 }
 
 private let harmless: Set<String> = Set(tokens("""
@@ -198,6 +215,7 @@ private let harmless: Set<String> = Set(tokens("""
 private let sensitiveApps: Set<String> = Set(["Terminal", "iTerm", "iTerm2", "System Settings", "System Preferences", "Keychain Access",
                                                "Passwords", "Script Editor", "Automator", "Shortcuts", "Activity Monitor"].map(fold))
 
+private let harmlessSymbols: Set<String> = ["×", "✕", "✖", "+", "−", "-", "‹", "›", "<", ">", "«", "»", "←", "→", "↑", "↓", "…", "⋯", "⋮", "☰", "▶", "⏸", "?"]
 private let safeCmdKeys: Set<String> = ["a", "c", "v", "x", "z", "f", "t", "l", "r", "[", "]", "=", "-", "+", "0"]
 
 private let searchWords: Set<String> = Set(tokens("search find buscar suchen rechercher recherche zoeken пошук поиск cerca szukaj pesquisar"))

@@ -1,5 +1,6 @@
 // The menu-bar app: press the keys once, talk, and the loop runs when you pause.
 import SwiftUI
+import AVFoundation
 import AppKit
 import TalkCore
 import TalkMac
@@ -9,6 +10,7 @@ import TalkMac
   private let hud = Hud()
   private let speaker = Speaker()
   private var hotKey: HotKey?
+  private var working = false
   private var listener: Listener?
   private var answering: Listener?   // hears yes or no while a question is open
   private var bySpeech = false       // this request was spoken, so its questions can be answered by voice
@@ -29,7 +31,8 @@ import TalkMac
     if !prefs.firstRunDone { openWelcome() }
     startHotKey()
     // For scripts/e2e.sh: --target-pid N --request "words" runs one request against the test app, with every question asked.
-    if let words = argument("--request"), testPID != nil { start(words) }
+    // Never when macOS launched the app (parent 1): another program could pass these to borrow our Accessibility permission.
+    if let words = argument("--request"), testPID != nil, getppid() != 1 { start(words) }
   }
 
   /// There is no Dock icon and no main window, so opening the app while it runs would show nothing. Show the settings instead,
@@ -43,27 +46,33 @@ import TalkMac
     let a = CommandLine.arguments
     return a.firstIndex(of: flag).flatMap { $0 + 1 < a.count ? a[$0 + 1] : nil }
   }
-  private var testPID: pid_t? { argument("--target-pid").flatMap { pid_t($0) } }
+  private var testPID: pid_t? { getppid() == 1 ? nil : argument("--target-pid").flatMap { pid_t($0) } }
 
   // MARK: Press to talk
 
   /// Needs Accessibility. Until it is allowed, try again every two seconds so the key starts working without a restart.
   private func startHotKey() {
+    hotKey?.stop(); hotKey = nil
     let key = HotKey(onPress: { [weak self] in self?.pressed() }, onStop: { [weak self] in self?.stopAll() })
-    if key.start() {
-      hotKey = key; retry?.invalidate(); retry = nil; status("Ready")
-    } else {
-      status("Allow Accessibility to start")
-      if retry == nil { retry = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in Task { @MainActor in self?.startHotKey() } } }
+    let started = key.start()
+    if started { hotKey = key; status("Ready") } else { status("Another app uses the talk keys") }
+    // The Esc twice monitor only sees other apps once Accessibility is allowed, so set the keys up again then.
+    retry?.invalidate(); retry = nil
+    let trusted = AXIsProcessTrusted()
+    if started && trusted { return }
+    retry = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
+      Task { @MainActor in if AXIsProcessTrusted() == !trusted || !started { self?.startHotKey() } }
     }
   }
 
   /// One press listens, and a pause ends the request. Pressing again ends it at once, or opens the box for typing when nothing was said.
   private func pressed() {
-    if listener != nil {
-      let words = heard
-      stopRunning()
-      if words.isEmpty { typeRequest() } else { start(words, spoken: true) }
+    if let l = listener {
+      if l.hasSpeech { l.finish(); hud.show(.thinking) } else { stopRunning(); typeRequest() }
+      return
+    }
+    if AVCaptureDevice.authorizationStatus(for: .audio) == .notDetermined {   // skipped in the welcome window: ask now
+      Task { _ = await Permissions.microphone() }
       return
     }
     stopRunning()                                   // a new request stops the one in progress
@@ -106,9 +115,10 @@ import TalkMac
     hud.show(.thinking)
     status("Working")
     let mine = generation
+    working = true
     running = Task { [weak self] in
       await self?.run(words, before: before, generation: mine)
-      if self?.generation == mine { self?.status("Ready") }
+      if self?.generation == mine { self?.working = false; self?.status("Ready") }
     }
   }
 
@@ -184,6 +194,7 @@ import TalkMac
 
   private func stopRunning() {
     generation += 1
+    working = false
     running?.cancel(); running = nil
     listener?.cancel(); listener = nil
     answering?.cancel(); answering = nil
@@ -193,6 +204,8 @@ import TalkMac
 
   /// Esc twice: stop the work, the voice and any question.
   private func stopAll() {
+    // Esc twice is common in editors: with nothing going on, stay out of the way.
+    guard working || listener != nil || answering != nil || speaker.isSpeaking else { return }
     stopRunning()
     hud.show(.answer("Stopped."))
     status("Ready")

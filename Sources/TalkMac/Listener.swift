@@ -59,6 +59,10 @@ public final class Listener {
     }
   }
 
+  public var hasSpeech: Bool { hearer?.hasSpeech ?? false }
+  /// Turns the microphone off and waits for the words of everything said so far.
+  public func finish() { engine?.stop(); hearer?.finish() }
+
   /// Stops listening and drops what was heard.
   public func cancel() {
     if let o = observer { NotificationCenter.default.removeObserver(o); observer = nil }

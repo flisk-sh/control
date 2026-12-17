@@ -65,6 +65,18 @@ private actor Box {
     expect(address("maps.google.com") == "https://maps.google.com" && address("Google Maps") == nil, "address")
     expect(Spoken("Так.") == .yes && Spoken("Yes, please!") == .yes && Spoken("Ні") == .no && Spoken("click save") == .other, "answers")
   }
+  await test("a second press hears the whole sentence first") {
+    let box = Box { _ in "Write to Maya that Friday works." }
+    var out: [String] = []
+    let h = Hearer(ask: { try await box.ask($0) }, onPartial: { _ in }, onTurn: { out.append($0) }, onDeaf: { out.append("deaf \($0)") })
+    expect(!h.hasSpeech, "nothing said yet")
+    for p in [quiet, talk] { for i in stride(from: 0, to: p.count, by: 1600) { h.take(Array(p[i..<min(i + 1600, p.count)])) } }
+    expect(h.hasSpeech, "speech heard")
+    h.finish(); h.take(talk)
+    try? await Task.sleep(nanoseconds: 50_000_000)
+    equal(out, ["Write to Maya that Friday works."])
+    equal(await box.sizes.count, 1)
+  }
   await test("the sound is a plain WAV") {
     let d = wav([1, -2, 3])
     expect(d.count == 50 && d.prefix(4) == Data("RIFF".utf8) && d[40] == 6 && d[46] == 0xFE, "\([UInt8](d))")

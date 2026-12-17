@@ -29,7 +29,8 @@ public enum Spoken {
     let w = t.lowercased().split { !$0.isLetter && $0 != "'" }.joined(separator: " ")
     self = Self.yesWords.contains(w) ? .yes : Self.noWords.contains(w) ? .no : .other
   }
-  private static let yesWords: Set<String> = ["yes", "yeah", "yep", "yes please", "yes do it", "do it", "ok", "okay", "так", "так так", "ага", "добре", "давай", "так давай", "роби", "да", "да да", "хорошо", "ja", "oui", "sí", "si"]
+  // A yes has to be meant: fillers like "ok" come out of any video.
+  private static let yesWords: Set<String> = ["yes", "yeah", "yep", "yes please", "yes do it", "do it", "yes send it", "так", "так так", "так давай", "так роби", "так відправ", "так надішли", "да", "да да", "да отправь", "да давай", "ja", "oui", "sí"]
   private static let noWords: Set<String> = ["no", "nope", "no thanks", "cancel", "don't", "ні", "не треба", "скасуй", "нет", "не надо", "nee", "nein", "non", "stop", "never mind", "стоп", "зупинись", "досить", "хватит"]
 }
 

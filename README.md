@@ -4,7 +4,7 @@ Press the keys once and say what you want. Flisk Control clicks and types for yo
 
 Use it two ways, or both. This repository is the Mac app, for all your apps. For websites, the same thing is built into [Flisk Browser](https://github.com/flisk-sh/browser): no second app, no extension and no Accessibility permission.
 
-It is a small menu-bar app for macOS 14 or newer. Hearing, reading the screen, speaking and simple commands such as "open Notes" all run on this Mac. The AI only gets a short text list of the controls in the front window (names and text, never a picture and never audio), and a task needs one to three calls.
+It is a small menu-bar app for macOS 14 or newer. Reading the screen, speaking and acting happen on this Mac, and simple commands such as "open Notes" need no AI. To turn your voice into text, the sound goes to Flisk (see "What leaves this Mac"). The AI only gets a short text list of the controls in the front window (names and text, never a picture and never audio), and a task needs one to three calls.
 
 ## Build it
 
@@ -24,7 +24,7 @@ Flags: `--target-pid N`, `--dry-run`, `--base-url URL`, `--model M`, `--key-file
 
 1. Open the app. A window asks for Accessibility and Microphone. Each tick turns on by itself.
 2. The free Flisk AI is on, with no key. Change it here if you like: the Claude you are already signed in to on this Mac (no key), Claude with an API key, or Ollama on this Mac.
-3. Try it. Press Control+Option+Space once and say something. It starts when you pause. It really happens, and risky steps ask first. Turn on dry run if you only want to see what it would do.
+3. Try it. Press Control+Option+Space once (add Command if your Mac switches keyboard language with those keys) and say something. It starts when you pause. It really happens, and risky steps ask first. Turn on dry run if you only want to see what it would do.
 
 Press the same keys again before you say anything to type instead. "Type a request..." in the menu does the same.
 

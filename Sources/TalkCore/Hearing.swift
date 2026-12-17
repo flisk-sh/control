@@ -18,6 +18,13 @@ public struct Ears {
   private var rest: [Int16] = [], before: [Int16] = []
   private var floor = 0.0, calm = 0, run = 0, voiced = 0, asked = 0
   var talking: Bool { !clip.isEmpty }
+  /// Somebody said something, long enough to be a word.
+  var spoke: Bool { voiced >= 8 }
+  /// The person says they are done: true when there is speech that has not been sent yet.
+  mutating func flush() -> Bool {
+    guard spoke, !covered else { return false }
+    covered = true; asked = clip.count; return true
+  }
 
   /// True when the clip should be sent now.
   mutating func take(_ s: [Int16]) -> Bool {
@@ -88,19 +95,30 @@ public func madeUp(_ t: String) -> Bool {
     self.ask = ask; self.onPartial = onPartial; self.onTurn = onTurn; self.onDeaf = onDeaf
   }
   public func end() { over = true }
+  private var finishing = false
+  /// Is there anything to act on if the person stops now?
+  public var hasSpeech: Bool { !words.isEmpty || ears.spoke }
+  /// Stop listening, hear the whole of what was said, then act on it.
+  public func finish() {
+    guard !over, !finishing else { return }
+    finishing = true
+    if ears.flush() { send() }
+    settle()
+  }
 
   public func take(_ s: [Int16]) {
-    guard !over else { return }
+    guard !over, !finishing else { return }
     time += Double(s.count) / Double(Ears.rate)
-    if ears.take(s) {
-      sent += 1
-      let n = sent, ask = ask, sound = wav(ears.clip)
-      Task { [weak self] in
-        do { let t = try await ask(sound); self?.answered(n, t.trimmingCharacters(in: .whitespacesAndNewlines)) }
-        catch { self?.failed(n, error as? Deaf ?? .failed(error.localizedDescription)) }
-      }
-    }
+    if ears.take(s) { send() }
     settle()
+  }
+  private func send() {
+    sent += 1
+    let n = sent, ask = ask, sound = wav(ears.clip)
+    Task { [weak self] in
+      do { let t = try await ask(sound); self?.answered(n, t.trimmingCharacters(in: .whitespacesAndNewlines)) }
+      catch { self?.failed(n, error as? Deaf ?? .failed(error.localizedDescription)) }
+    }
   }
 
   private func answered(_ n: Int, _ heard: String) {
@@ -112,10 +130,14 @@ public func madeUp(_ t: String) -> Bool {
   }
   private func failed(_ n: Int, _ why: Deaf) {
     guard !over, n > shown else { return }
-    if why == .limit || (n == sent && ears.covered) { end(); onDeaf(why) }   // a later piece will bring the words of one lost on the way
+    if why == .limit || (n == sent && (ears.covered || finishing)) { end(); onDeaf(why) }   // a later piece will bring the words of one lost on the way
   }
   private func settle() {
     guard !over else { return }
+    if finishing {
+      guard shown == sent else { return }   // the answer is on its way
+      end(); return words.isEmpty ? onDeaf(.quiet) : onTurn(words)
+    }
     if shown == sent, !words.isEmpty, ears.covered, ears.full || ears.silence >= (isWholeCommand(words) ? 0.3 : 0.7) { end(); return onTurn(words) }
     if time > 3, ears.peak < 1 { end(); return onDeaf(.failed("The microphone gives no sound. Choose another one in System Settings, Sound.")) }
     if time > Self.patience, words.isEmpty, shown == sent { end(); onDeaf(.quiet) }

@@ -100,5 +100,5 @@ enum Words {
   static let short = "What you say goes to Flisk to become words, and the sound is not kept. When a request needs the AI, your words and the text of the front window go to the AI you pick."
   static let stays = "Fields that macOS marks as password fields are never read. Fields named like a password, code or card are hidden too, and terminals, settings and password managers are read by control names only."
   static let dryRun = "Dry run shows what Flisk Control would click and type, but does nothing, so you can check it first."
-  static let hotkey = "Press Control+Option+Space to talk, twice to type"
+  static let hotkey = "Control+Option+Space to talk (add Command if it switches language)"
 }

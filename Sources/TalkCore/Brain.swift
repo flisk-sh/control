@@ -170,13 +170,14 @@ public struct MessagesBrain: Brain {
       return try actions(from: JSONSerialization.data(withJSONObject: ["content": [["type": "text", "text": text]]]), screen: screen)
     }
     let url = try endpoint()
-    let body: [String: Any] = [
+    var body: [String: Any] = [
       "model": config.model,
-      "max_tokens": 700,
+      "max_tokens": 1500,
       "temperature": 0,
       "system": systemPrompt,
       "messages": [["role": "user", "content": userMessage(request: request, screen: screen, history: history, before: before)]],
     ]
+    if url.host == "api.anthropic.com" { body["temperature"] = nil }   // newer Claude models refuse it
     var req = URLRequest(url: url, timeoutInterval: 45)
     req.httpMethod = "POST"
     req.httpBody = try JSONSerialization.data(withJSONObject: body, options: [.sortedKeys])
@@ -229,6 +230,7 @@ public struct MessagesBrain: Brain {
       default: throw TalkError(Text.offline)
       }
     } catch {
+      if ["localhost", "127.0.0.1"].contains(config.baseURL.host ?? "") { throw TalkError("Ollama is not answering on this Mac. Start it and try again.") }
       throw TalkError(Text.offline)
     }
   }
@@ -236,7 +238,8 @@ public struct MessagesBrain: Brain {
   private func failure(status: Int, body: Data) -> TalkError {
     switch status {
     case 401, 403:
-      return TalkError("The model did not accept the key. Get a free key at https://inference.flisk.si and try again.")
+      if config.baseURL.host == "api.anthropic.com" { return TalkError("Anthropic did not accept the key. Put a new one in under Settings.") }
+      return TalkError("Flisk did not accept the key. Remove it in Settings, or get a free one at https://inference.flisk.si.")
     case 429:
       // Only used to tell the two causes apart. The upstream text itself is never shown.
       let said = errorText(body)
