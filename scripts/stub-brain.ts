@@ -1,6 +1,6 @@
 // A stand-in for Flisk inference, for tests and for measuring request size. Never calls a real model.
 //   bun scripts/stub-brain.ts [port]          listens on 127.0.0.1, default 8797
-// Answers POST /v1/messages in Flisk's shape (Anthropic Messages, one forced "act" tool) for a few scripted requests
+// Answers POST /v1/messages in Flisk's shape (Anthropic Messages, the steps as JSON text) for a few scripted requests
 // written against the fixture window "Flisk Control Fixture".
 const port = Number(process.argv[2] ?? 8797);
 
@@ -14,7 +14,7 @@ function message(content: Json[], inputTokens: number, outputTokens = 30): Json 
     usage: { input_tokens: inputTokens, output_tokens: outputTokens },
   };
 }
-const act = (steps: Json[]): Json[] => [{ type: "tool_use", id: `toolu_${id()}`, name: "act", input: { steps } }];
+const act = (steps: Json[]): Json[] => [{ type: "text", text: JSON.stringify({ steps }) }];
 const error = (status: number, message: string, type: string) =>
   Response.json({ type: "error", error: { type, message } }, { status });
 

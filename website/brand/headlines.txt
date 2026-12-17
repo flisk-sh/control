@@ -1,4 +1,4 @@
-# 1250 headline ideas. Ideas, not checked claims. In use: "Talk to your Mac. And your browser."
+# 1251 headline ideas. Ideas, not checked claims. In use: "Say it. Your Mac does it."
 Your browser listens now.
 Say it. The page does it.
 Talk to the web.
@@ -1249,3 +1249,4 @@ Lost tab? Say its name.
 Say a tab's name and it comes forward.
 Tabs come when called.
 Talk to your Mac. And your browser.
+Say it. Your Mac does it.
