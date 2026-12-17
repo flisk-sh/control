@@ -7,7 +7,7 @@ There are two ways to use it, and you can use both:
 - The Mac app: a menu-bar app for all your apps, on macOS 14 or later. It needs Accessibility permission.
 - In Flisk Browser: a button in the toolbar, for websites. No second app, no extension and no Accessibility permission.
 
-Press Control+Option+Space once and talk. There is nothing to hold. Speech becomes text on the Mac, and no audio or picture is sent. Simple commands need no AI. Bigger requests use the free Flisk AI, with no key and a daily limit. You can switch to Claude with your own key or a local Ollama model. It asks before it sends, buys, deletes or submits a form. It does not read password fields, and it never uses an AI in a private window.
+Press Control+Option+Space once and talk. There is nothing to hold. What you say is sent to Flisk, where a speech model turns it into text. Flisk does not keep the sound, and no picture is taken. Hearing is free with no key and has a daily limit. Simple commands need no planning AI. Bigger requests use the free Flisk AI, with no key and a daily limit. You can switch to Claude with your own key or a local Ollama model. It asks before it sends, buys, deletes or submits a form. It does not read password fields, and in a private browser window it neither listens nor uses an AI.
 
 There is no download yet. Build either one from source.
 

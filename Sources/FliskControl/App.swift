@@ -58,7 +58,7 @@ import TalkMac
     }
     stopRunning()                                   // a new request stops the one in progress
     Task.detached { _ = try? await AXScreenReader().read() }    // Electron apps need a second or two to list their controls
-    let l = Listener(locale: prefs.locale)
+    let l = Listener()
     do {
       try l.start(onPartial: { [weak self] words in self?.heard = words; self?.hud.show(.listening(words)) },
                   onTurn: { [weak self] words in self?.listener = nil; self?.start(words) },
@@ -75,9 +75,7 @@ import TalkMac
     status("Ready")
     switch why {
     case .quiet: hud.show(.error("I did not hear anything.", "Press the keys once, then talk."))
-    case .dictationOff:
-      hud.show(.error("I cannot hear you, because Dictation is off on this Mac.", "Turn it on once in the window that just opened. Your voice still stays on this Mac."))
-      Permissions.openDictation()
+    case .limit: hud.show(.error("Today's free listening is used up.", "It starts again at midnight UTC. To type, choose Type a request in the menu."))
     case .failed(let reason): hud.show(.error("I had to stop listening.", reason))
     }
   }

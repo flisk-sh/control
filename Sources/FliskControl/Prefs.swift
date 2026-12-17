@@ -1,6 +1,5 @@
 // Settings and keys. A key is only ever sent to the provider it was saved for.
 import Foundation
-import Speech
 import TalkCore
 
 enum BrainKind: String, CaseIterable {
@@ -66,7 +65,6 @@ enum KeyStore {
   @Published var ollamaModel: String { didSet { d.set(ollamaModel, forKey: "ollamaModel") } }
   @Published var speak: Bool { didSet { d.set(speak, forKey: "speak") } }
   @Published var dryRun: Bool { didSet { d.set(dryRun, forKey: "dryRun") } }
-  @Published var localeID: String { didSet { d.set(localeID, forKey: "locale") } }
   @Published var firstRunDone: Bool { didSet { d.set(firstRunDone, forKey: "firstRunDone") } }
 
   private init() {
@@ -75,12 +73,7 @@ enum KeyStore {
     speak = d.bool(forKey: "speak")                                  // off until asked for
     dryRun = d.object(forKey: "dryRun") as? Bool ?? false            // off: what you say happens. Risky steps still ask first
     firstRunDone = d.bool(forKey: "firstRunDone")
-    let supported = Set(SFSpeechRecognizer.supportedLocales().map(\.identifier))
-    let current = Locale.current.identifier
-    localeID = d.string(forKey: "locale") ?? (supported.contains(current) ? current : "en_US")
   }
-
-  var locale: Locale { Locale(identifier: localeID) }
 
   /// Reads only the key of the chosen brain. Failure text is plain and says what to do.
   func config() -> Result<BrainConfig, TalkError> {
