@@ -88,11 +88,13 @@ enum KeyStore {
     firstRunDone = d.bool(forKey: "firstRunDone")
   }
 
-  /// The model picked for a brain, or its usual one. Empty when the person has to pick.
+  private func usual(_ kind: BrainKind) -> String { (kind == .claudeLogin ? Provider.claudeLoginModels : kind.provider?.models ?? []).first ?? "" }
+  /// What the model box shows: exactly what was typed, even nothing, so it can be cleared and typed again.
+  func typed(_ kind: BrainKind) -> String { d.string(forKey: "model.\(kind.rawValue)") ?? usual(kind) }
+  /// The model to ask: the typed one, or the usual one. Empty when the person has to pick.
   func model(_ kind: BrainKind) -> String {
-    let saved = d.string(forKey: "model.\(kind.rawValue)")?.trimmingCharacters(in: .whitespaces) ?? ""
-    if !saved.isEmpty { return saved }
-    return (kind == .claudeLogin ? Provider.claudeLoginModels : kind.provider?.models ?? []).first ?? ""
+    let name = typed(kind).trimmingCharacters(in: .whitespaces)
+    return name.isEmpty ? usual(kind) : name
   }
   func setModel(_ value: String, for kind: BrainKind) { d.set(value, forKey: "model.\(kind.rawValue)"); objectWillChange.send() }
 

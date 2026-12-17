@@ -22,6 +22,7 @@ public struct BrainConfig: Sendable, Equatable {
 // MARK: - The screen as text
 
 private let maxElements = 80
+private let openCodeSession = UUID().uuidString   // one for each run of the app
 private let maxScreenChars = 4500
 private let maxHistory = 8
 private let maxStepsPerCall = 20
@@ -199,10 +200,15 @@ public struct MessagesBrain: Brain {
       if !config.key.isEmpty { req.setValue(config.key, forHTTPHeaderField: "x-api-key") }
     }
 
+    if url.host == "opencode.ai" {   // OpenCode Go refuses a request with no session, and asks each app to name itself
+      req.setValue(openCodeSession, forHTTPHeaderField: "x-opencode-session")
+      req.setValue("flisk-control/1.0", forHTTPHeaderField: "user-agent")
+    }
+
     let (data, response) = try await send(req)
     guard let http = response as? HTTPURLResponse else { throw TalkError(Text.unreadable) }
     guard (200..<300).contains(http.statusCode) else { throw failure(status: http.statusCode, body: data) }
-    return try actions(from: config.chat ? wrap(chatText(data)) : data, screen: screen)
+    return try actions(from: config.chat ? wrap(chatText(data, from: Provider.name(of: url) ?? "The model service")) : data, screen: screen)
   }
 
   private func wrap(_ text: String) throws -> Data { try JSONSerialization.data(withJSONObject: ["content": [["type": "text", "text": text]]]) }
@@ -254,7 +260,7 @@ public struct MessagesBrain: Brain {
   }
 
   private func failure(status: Int, body: Data) -> TalkError {
-    let service = Provider.name(of: config.baseURL.host ?? "")   // a service the person pays for, nil for Flisk
+    let service = Provider.name(of: config.baseURL)   // a service the person pays for, nil for Flisk
     if let service, status == 402 || status == 429 {
       return TalkError("\(service) says too many requests, or there is no credit left. Wait a moment, or pick another AI.")
     }
@@ -266,6 +272,9 @@ public struct MessagesBrain: Brain {
       // Only used to tell the two causes apart. The upstream text itself is never shown.
       let said = errorText(body)
       if said.contains("daily") || said.contains("used up") || said.contains("quota") || said.contains("credit") {
+        if config.baseURL.host == "inference.flisk.si" && !config.key.isEmpty {
+          return TalkError("Today's free requests for \(config.model) are used up. They start again tomorrow. For now pick another model, your own Claude, or a local one.")
+        }
         return TalkError("Today's free AI requests are used up. They start again tomorrow. For more now, add a free key from https://inference.flisk.si, your own Claude, or a local model.")
       }
       if said.contains("minute") || said.contains("too fast") || said.contains("rate limit") {
@@ -312,12 +321,20 @@ final class SameHost: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
 // MARK: - The answer
 
 /// The text of a chat completions reply, without the thinking some models put in front of it.
-private func chatText(_ data: Data) throws -> String {
-  guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-        let message = (root["choices"] as? [[String: Any]])?.first?["message"] as? [String: Any] else { throw TalkError(Text.unreadable) }
+private func chatText(_ data: Data, from service: String) throws -> String {
+  let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+  let choice = (root?["choices"] as? [[String: Any]])?.first
+  guard let message = choice?["message"] as? [String: Any] else {
+    // Some services answer 200 and put their error in the body.
+    if root?["error"] != nil { throw TalkError("\(service) could not answer. Try again, or pick another model.") }
+    throw TalkError(Text.unreadable)
+  }
   var text = message["content"] as? String
     ?? (message["content"] as? [[String: Any]])?.compactMap { $0["text"] as? String }.joined(separator: "\n") ?? ""
   while let a = text.range(of: "<think>"), let b = text.range(of: "</think>", range: a.upperBound..<text.endIndex) { text.removeSubrange(a.lowerBound..<b.upperBound) }
+  if choice?["finish_reason"] as? String == "length", text.isEmpty || text.contains("{"), jsonIn(text) == nil {
+    throw TalkError("The model ran out of room before it finished. Pick another model.")
+  }
   return text
 }
 
