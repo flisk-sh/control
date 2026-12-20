@@ -18,6 +18,8 @@ jobs:
   deploy:
     # Only main goes live, also on a manual run.
     if: github.ref == 'refs/heads/main'
+    # The deploy token is in this environment, which only main can use: people outside the maintainers can write here.
+    environment: production
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
