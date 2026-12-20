@@ -10,7 +10,15 @@ permissions:
   contents: write
 
 jobs:
+  release-gate:
+    name: release-gate
+    uses: flisk-sh/.github/.github/workflows/release-gate.yml@main
+    permissions:
+      contents: read
+      checks: read
+
   mac:
+    needs: release-gate
     runs-on: macos-latest
     timeout-minutes: 30
     env:
