@@ -1,4 +1,4 @@
-# The Flisk Control website. Deploy: cd website && bunx wrangler@4 deploy
+# The Flisk Control website. A merge to main deploys it (.github/workflows/website.yml). By hand: cd website && bunx wrangler@4 deploy
 # The custom domain needs no DNS record of its own; Cloudflare creates it.
 name = "flisk-control-site"
 main = "worker.js"
