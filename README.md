@@ -14,7 +14,7 @@ Or [download the zip](https://control.flisk.si/download/mac). Apple has not nota
 
 ## Build it
 
-You need the Command Line Tools and `rsvg-convert` (`brew install librsvg`). SwiftPM is not used.
+You need the Command Line Tools. SwiftPM is not used.
 
     scripts/bundle.sh             # build/Flisk Control.app for this Mac
     scripts/bundle.sh --release   # Apple Silicon and Intel in one app, zipped to build/Flisk-Control-macOS.zip

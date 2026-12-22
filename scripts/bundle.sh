@@ -8,8 +8,7 @@ cd "$(dirname "$0")/.."
 release=false; [ "${1:-}" = "--release" ] && release=true
 version="${FLISK_CONTROL_VERSION:-0.1.0}"; version="${version#v}"   # the release tag is v0.1.0, macOS wants 0.1.0
 app="build/Flisk Control.app"; tmp="build/bundle-tmp"
-command -v rsvg-convert >/dev/null || { echo "rsvg-convert is needed for the icon (brew install librsvg)." >&2; exit 1; }
-mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$tmp/AppIcon.iconset"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 
 # Everything is overwritten in place, so a rebuild never needs a clean-up step.
 bin="$app/Contents/MacOS/FliskControl"
@@ -24,13 +23,8 @@ else
   cp "build/bundle-$arch/FliskControl" "$bin"
 fi
 
-# Icon: SVG to a 1024 px PNG, then every size an .icns needs.
-rsvg-convert -w 1024 -h 1024 resources/control.svg -o "$tmp/icon-1024.png"
-for s in 16 32 128 256 512; do
-  sips -z $s $s "$tmp/icon-1024.png" --out "$tmp/AppIcon.iconset/icon_${s}x${s}.png" >/dev/null
-  d=$((s * 2)); sips -z $d $d "$tmp/icon-1024.png" --out "$tmp/AppIcon.iconset/icon_${s}x${s}@2x.png" >/dev/null
-done
-iconutil -c icns "$tmp/AppIcon.iconset" -o "$app/Contents/Resources/AppIcon.icns"
+# Icon: delivered from flisk-sh/flisk-emoji (its docs/adr/0003), never built here.
+cp resources/AppIcon.icns "$app/Contents/Resources/AppIcon.icns"
 
 cat > "$app/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
