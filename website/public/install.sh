@@ -15,7 +15,7 @@ app="$dir/Flisk Control.app"
 tmp="$(mktemp -d)"
 
 echo "Downloading Flisk Control..."
-curl -fsSL "https://github.com/flisk-sh/control/releases/latest/download/Flisk-Control-macOS.zip" -o "$tmp/app.zip" || {
+curl --proto =https -fsSL "https://github.com/flisk-sh/control/releases/latest/download/Flisk-Control-macOS.zip" -o "$tmp/app.zip" || {
   echo "There is no ready-made download yet. Build it from the source instead: https://github.com/flisk-sh/control#build-it" >&2
   exit 1
 }
