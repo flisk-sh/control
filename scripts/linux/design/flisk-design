@@ -1,0 +1,15 @@
+#!/bin/sh
+# Opens a building model (IFC) on a Linux computer with no monitor and saves what a design task hands in:
+#   flisk-design model.ifc out/
+# out/ gets the FreeCAD project, a floor plan (PDF and PNG), four views, an exploded view and report.json.
+# Exit code 0: every file is there and the project opened again. 1: something is missing, report.json says what.
+[ -f "$1" ] && [ -n "$2" ] || { sed -n '2,5p' "$0"; exit 1; }
+FLISK_IFC=$(realpath "$1"); mkdir -p "$2" && FLISK_OUT=$(realpath "$2") || exit 1
+export FLISK_IFC FLISK_OUT QT_QPA_PLATFORM=xcb LIBGL_ALWAYS_SOFTWARE=1
+here=$(dirname "$(realpath "$0")")
+[ -n "$FLISK_DESK" ] || . "$here/desk.sh"
+rm -f "$FLISK_OUT/report.json"
+timeout "${FLISK_DESIGN_TIMEOUT:-900}" freecad "$here/in_freecad.py" >"$FLISK_OUT/freecad.log" 2>&1
+[ -f "$FLISK_OUT/report.json" ] || { echo '{"ok": false, "error": "FreeCAD ended without a report; see freecad.log"}'; exit 1; }
+cat "$FLISK_OUT/report.json"
+python3 -c 'import json,sys; sys.exit(0 if json.load(open(sys.argv[1]))["ok"] else 1)' "$FLISK_OUT/report.json"

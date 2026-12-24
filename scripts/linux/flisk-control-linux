@@ -20,8 +20,10 @@ import subprocess
 import sys
 import time
 
-ROLES = {'push button', 'toggle button', 'check box', 'radio button', 'menu', 'menu item', 'text', 'entry', 'password text',
+ROLES = {'push button', 'button', 'toggle button', 'check box', 'radio button', 'menu', 'menu item', 'text', 'entry', 'password text',
          'combo box', 'list item', 'page tab', 'link', 'frame', 'dialog', 'alert', 'label', 'table cell', 'spin button', 'slider'}
+# Newer systems call a push button "button".
+WINDOWS = {'frame', 'dialog', 'alert', 'file chooser', 'window'}
 # The last screen that was read, kept in the user's own folder, never in a shared one.
 STATE = os.environ.get('FLISK_CONTROL_STATE') or os.path.join(os.path.expanduser('~'), '.cache', 'flisk-control', 'screen.json')
 # Left to the person, whoever asks: secret fields, and buttons that agree to terms. The same spirit as the Mac app's gate.
@@ -41,12 +43,14 @@ def run(*cmd):
     return r.stdout.strip()
 
 
-def walk(pyatspi, node, app, out, depth=0):
+def walk(pyatspi, node, app, out, depth=0, window=''):
     if depth > 40 or len(out) > 1500:
         return
     try:
         role, name = node.getRoleName(), (node.name or '').strip()
         states = node.getState()
+        if role in WINDOWS and name:
+            window = name
         if role in ROLES and (name or role in ('text', 'entry', SECRET_ROLE)) and states.contains(pyatspi.STATE_SHOWING):
             box = None
             try:
@@ -54,10 +58,10 @@ def walk(pyatspi, node, app, out, depth=0):
                 box = [e.x, e.y, e.width, e.height]
             except Exception:
                 pass
-            out.append({'id': len(out) + 1, 'app': app, 'role': role, 'name': name[:120], 'box': box,
+            out.append({'id': len(out) + 1, 'app': app, 'window': window[:120], 'role': role, 'name': name[:120], 'box': box,
                         'enabled': bool(states.contains(pyatspi.STATE_ENABLED)), '_node': node})
         for i in range(node.childCount):
-            walk(pyatspi, node.getChildAtIndex(i), app, out, depth + 1)
+            walk(pyatspi, node.getChildAtIndex(i), app, out, depth + 1, window)
     except Exception:
         pass
 
@@ -85,9 +89,16 @@ def find(target):
     if not want:
         fail(f'no control with id {target} on the last screen')
     # The screen may have changed since it was read: the control is found again by what it is, not by its number.
-    same = [c for c in items if (c['app'], c['role'], c['name']) == (want['app'], want['role'], want['name'])]
+    def what(c):
+        return c['app'], c.get('window'), c['role'], c['name']
+    same = [c for c in items if what(c) == what(want)]
     if not same:
         fail(f"\"{want['name']}\" is not on the screen any more: read the screen again")
+    # Several of the same name in one window: the one in the same place. If none is there, it is not guessed.
+    if len(same) > 1:
+        same = [c for c in same if c['box'] == want['box']]
+        if len(same) != 1:
+            fail(f"there are several \"{want['name']}\" and the screen moved: read the screen again")
     return pyatspi, same[0]
 
 
@@ -155,6 +166,8 @@ def main(argv):
         print(json.dumps({'ok': True, 'file': args[0], 'bytes': os.path.getsize(args[0])}))
         return 0
     if cmd == 'open' and args:
+        # The registry keeps a program that has ended until somebody reads it, and until then a new one may not get in.
+        read_screen()
         subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
         time.sleep(float(os.environ.get('FLISK_CONTROL_OPEN_WAIT', '3')))
         print(json.dumps({'ok': True}))

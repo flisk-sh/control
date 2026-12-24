@@ -23,6 +23,20 @@ Every command prints one line of JSON. Exit code 0 is done, 1 failed, 3 refused.
 
 It builds a small Debian computer (Docker), opens a calculator on a screen with no monitor, presses `1 8 * 8 . 4 =` by the names of the buttons, reads `151.2` back from the display and takes a picture. It needs no AI and no key.
 
+## A design program on it
+
+    scripts/linux/design/test.sh
+
+`design/` is a bigger computer (about 3 GB) with FreeCAD, for a task that hands in drawings of a building:
+
+    flisk-design model.ifc out/
+
+It opens the model (IFC) and saves the FreeCAD project, a floor plan with rooms, areas, axes and overall sizes (PDF and PNG), four views and an exploded view, then opens the project again to check it. `report.json` says what was made. `FLISK_OUTER_FINISH=8` takes 8 mm of plaster off the overall sizes, `FLISK_PLAN_CUT` is the height of the cut in metres.
+
+FreeCAD's own script does this. `hands.py` shows the second way: Flisk Control opens FreeCAD's menu File, "Save a Copy", types a name and presses Save, all by name.
+
+It does not design a house: the model comes from the task's AI, made with code. It saves no Archicad file (`.pln`).
+
 ## How it works
 
 | Part | With |
