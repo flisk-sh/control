@@ -1,7 +1,9 @@
 """Drives a real program on a screen with no monitor, through flisk-control-linux only, and checks the result."""
 import json
+import os
 import subprocess
 import sys
+import tempfile
 
 
 def fc(*args, ok=True):
@@ -22,7 +24,8 @@ for name in ['1', '8', '*', '8', '.', '4', '=']:
 display = [c for c in fc('screen')[0]['controls'] if c['role'] == 'text']
 value = fc('text', str(display[0]['id']))[0]['text'].strip()
 print('display says:', value)
-shot = fc('shot', '/tmp/screen.png')[0]
+# A folder only this user can read, not a shared one.
+shot = fc('shot', os.path.join(tempfile.mkdtemp(), 'screen.png'))[0]
 print('picture:', shot['bytes'], 'bytes')
 # A control that is not there is an error, not a silent success.
 out, code = fc('click', '999999', ok=False)

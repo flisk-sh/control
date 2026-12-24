@@ -12,7 +12,7 @@ flisk-control-linux click 21               # press one
 flisk-control-linux text 4                 # read a field
 flisk-control-linux type "hello"           # type into the field that has the keyboard
 flisk-control-linux key ctrl+s
-flisk-control-linux shot /tmp/screen.png   # a picture, for what has no name
+flisk-control-linux shot ~/screen.png      # a picture, for what has no name
 ```
 
 Every command prints one line of JSON. Exit code 0 is done, 1 failed, 3 refused.
