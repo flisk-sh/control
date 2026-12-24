@@ -10,7 +10,7 @@ A first working version (see README.md). It reads what programs offer by name th
   flisk-control-linux key <keys>        press keys: Return, ctrl+s, Escape
   flisk-control-linux text <id>         the text of that control
   flisk-control-linux shot <file.png>   a picture of the screen, for what has no name (a drawing)
-  flisk-control-linux open <program>    start a program
+  flisk-control-linux open <program>    start a program; "names" says how many controls it shows, 0 is one that publishes none
 
 Exit code 0: done. 1: failed. 3: refused (a rule in this file said no).
 """
@@ -102,6 +102,39 @@ def find(target):
     return pyatspi, same[0]
 
 
+def names_of(pid):
+    """How many named controls the program with this process id shows."""
+    pyatspi, _ = read_screen()
+    out = []
+    for app in pyatspi.Registry.getDesktop(0):
+        if app is not None and app.get_process_id() == pid:
+            walk(pyatspi, app, app.name or '', out)
+    return len(out)
+
+
+def start(args):
+    """Starts a program and makes sure that it shows its names.
+
+    FreeCAD, a Qt program, sometimes joins the accessibility service and never registers there, mostly on a busy computer. Why was not
+    found. A program that shows no name is ended and started again, which helps sometimes: nothing was done in it yet. The answer says
+    how many names there are, so the caller knows when it has to use the program's script or a picture.
+    """
+    wait, tries = float(os.environ.get('FLISK_CONTROL_OPEN_WAIT', '3')), int(os.environ.get('FLISK_CONTROL_OPEN_TRIES', '3'))
+    for n in range(1, tries + 1):
+        p = subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        time.sleep(wait)
+        names = names_of(p.pid)
+        # A program that handed over to another process and ended is left alone.
+        if names or p.poll() is not None or n == tries:
+            return {'ok': True, 'names': names, 'starts': n}
+        p.terminate()
+        try:
+            p.wait(10)
+        except subprocess.TimeoutExpired:
+            p.kill()
+            p.wait()
+
+
 def for_the_person(control):
     return control['role'] == SECRET_ROLE or any(w in control['name'].lower() for w in PERSON_ONLY)
 
@@ -166,11 +199,7 @@ def main(argv):
         print(json.dumps({'ok': True, 'file': args[0], 'bytes': os.path.getsize(args[0])}))
         return 0
     if cmd == 'open' and args:
-        # The registry keeps a program that has ended until somebody reads it, and until then a new one may not get in.
-        read_screen()
-        subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
-        time.sleep(float(os.environ.get('FLISK_CONTROL_OPEN_WAIT', '3')))
-        print(json.dumps({'ok': True}))
+        print(json.dumps(start(args)))
         return 0
     fail('unknown command; run with --help')
 

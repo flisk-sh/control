@@ -15,4 +15,4 @@ assert r['plan'] == {'rooms': 1, 'area': 18.36, 'width_mm': 6000, 'depth_mm': 40
 assert r['reopened'] == 6, r
 print('PASS: plan, views, exploded view and project saved; the project opened again')
 P
-python3 /opt/flisk/hands.py out/project.FCStd copy.FCStd
+cd out && python3 /opt/flisk/hands.py

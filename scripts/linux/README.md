@@ -54,5 +54,6 @@ A field for a secret is never typed into, and a button that agrees to terms or a
 
 - **It is a script, not the Swift core.** `TalkCore` does not build on Linux today, for three small reasons: `Brain.swift` and `Hearing.swift` need `FoundationNetworking`, and `ClaudeLogin.swift` uses a constant that only macOS has. Tried with Swift 5.10 on 2026-12-24.
 - **A program that draws its own window** (a CAD drawing, a game) publishes no names. For those there is only the picture, and nothing here reads a picture yet.
+- **A Qt program such as FreeCAD sometimes shows no names**, mostly when the computer is busy: with two tests at once on two processors about half of the starts were silent, with one test alone all of them spoke. `open` tries three times and answers with `names`; 0 means that only the program's script or a picture is left. The cause was not found.
 - **No list of allowed programs, no log, no stop key.** They are needed before an AI on a server may use this for a person.
 - **A program made only for Windows or macOS does not run here.** Whether one runs through a Windows layer has to be tried for each program.

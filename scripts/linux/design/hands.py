@@ -1,6 +1,5 @@
-"""Presses FreeCAD's own menu by the names of its items, through flisk-control-linux only: saves a copy of a project.
-
-  hands.py project.FCStd copy.FCStd
+"""Presses FreeCAD's own menu by the names of its items, through flisk-control-linux only: saves
+project.FCStd in this folder as copy.FCStd.
 """
 import json
 import os
@@ -31,12 +30,11 @@ def press(roles, *names, seconds=30, window=''):
     sys.exit(f'FAIL: {names} never came on the screen; ' + str([c['name'] for c in fc('screen')['controls'] if c['role'] in roles][:60]))
 
 
-source, target = (os.path.realpath(a) for a in sys.argv[1:3])
+source, target = os.path.abspath('project.FCStd'), os.path.abspath('copy.FCStd')
 if os.path.exists(target):
     os.remove(target)
-# Read too early, while it starts, FreeCAD never shows its names.
-os.environ['FLISK_CONTROL_OPEN_WAIT'] = '15'
-fc('open', 'freecad', source)
+os.environ['FLISK_CONTROL_OPEN_WAIT'] = '10'
+print('FreeCAD:', fc('open', 'freecad', source))
 press(('menu item', 'menu'), 'File', seconds=60)
 press(('menu item',), 'Save a Copy')
 fc('key', 'ctrl+a')
