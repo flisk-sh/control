@@ -25,3 +25,14 @@ jobs:
       - run: bash scripts/check.sh
       - run: bash scripts/compile.sh
       # scripts/e2e.sh clicks in a real window and needs the Accessibility permission, so it runs on a person's Mac only.
+
+  linux:
+    name: Linux, with no window
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      # A real program on a screen with no monitor, driven by the names of its buttons (scripts/linux/README.md).
+      - run: sh scripts/linux/test.sh
