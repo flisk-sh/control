@@ -1,0 +1,25 @@
+{
+  "name": "Small house",
+  "height": 2.8,
+  "walls": [
+    {"id": "S", "kind": "external", "box": [0, 0, 8, 0.4]},
+    {"id": "N", "kind": "external", "box": [0, 5.6, 8, 6]},
+    {"id": "W", "kind": "external", "box": [0, 0.4, 0.4, 5.6], "gable": true},
+    {"id": "E", "kind": "external", "box": [7.6, 0.4, 8, 5.6], "gable": true},
+    {"id": "P", "kind": "partition", "box": [4, 0.4, 4.12, 5.6]}
+  ],
+  "openings": [
+    {"id": "D1", "wall": "S", "kind": "door", "at": 1, "width": 0.9, "height": 2.1},
+    {"id": "W1", "wall": "S", "kind": "window", "at": 5, "width": 1.8, "height": 1.4, "sill": 0.9, "panes": 2},
+    {"id": "W2", "wall": "E", "kind": "window", "at": 2, "width": 2, "height": 2.3, "sill": 0, "panes": 2},
+    {"id": "D2", "wall": "P", "kind": "door", "at": 2.5, "width": 0.8, "height": 2.05}
+  ],
+  "rooms": [
+    {"number": "1", "name": "Hall", "box": [0.4, 0.4, 4, 5.6], "area": 18.72},
+    {"number": "2", "name": "Room", "box": [4.12, 0.4, 7.6, 5.6], "area": 18.1}
+  ],
+  "slabs": [{"name": "Floor", "box": [0, 0, 8, 6], "top": 0, "thickness": 0.2}],
+  "roof": {"pitch": 35, "ridge": 5.3, "box": [-0.5, -0.5, 8.5, 6.5]},
+  "axes": {"x": {"1": 0.2, "2": 7.8}, "y": {"A": 0.2, "B": 5.8}},
+  "layers": {"external": [["Render", 10], ["Insulation", 150], ["Aerated concrete", 240]]}
+}
