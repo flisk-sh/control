@@ -1,0 +1,164 @@
+#!/usr/bin/env python3
+"""Flisk Control for Linux, with no window: the hands of an AI on a Linux computer that has no monitor.
+
+A first working version (see README.md). It reads what programs offer by name through the accessibility tree
+(AT-SPI), as the Mac app does, and acts with xdotool. It plans nothing: the caller's AI decides, one step at a time.
+
+  flisk-control-linux screen            what is on the screen: every named control, as JSON, each with an id
+  flisk-control-linux click <id>        press that control
+  flisk-control-linux type <text>       type into the field that has the keyboard
+  flisk-control-linux key <keys>        press keys: Return, ctrl+s, Escape
+  flisk-control-linux text <id>         the text of that control
+  flisk-control-linux shot <file.png>   a picture of the screen, for what has no name (a drawing)
+  flisk-control-linux open <program>    start a program
+
+Exit code 0: done. 1: failed. 3: refused (a rule in this file said no).
+"""
+import json
+import os
+import subprocess
+import sys
+import time
+
+ROLES = {'push button', 'toggle button', 'check box', 'radio button', 'menu', 'menu item', 'text', 'entry', 'password text',
+         'combo box', 'list item', 'page tab', 'link', 'frame', 'dialog', 'alert', 'label', 'table cell', 'spin button', 'slider'}
+STATE = os.environ.get('FLISK_CONTROL_STATE', '/tmp/flisk-control-screen.json')
+# Left to the person, whoever asks: secret fields, and buttons that agree to terms. The same spirit as the Mac app's gate.
+SECRET_ROLE = 'password text'
+PERSON_ONLY = ('i agree', 'i accept', 'accept license', 'accept the license', 'приймаю', 'погоджуюсь')
+
+
+def fail(msg, code=1):
+    print(json.dumps({'ok': False, 'error': msg}, ensure_ascii=False))
+    sys.exit(code)
+
+
+def run(*cmd):
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    if r.returncode:
+        fail(f"{cmd[0]}: {r.stderr.strip()[:200] or 'failed'}")
+    return r.stdout.strip()
+
+
+def walk(pyatspi, node, app, out, depth=0):
+    if depth > 40 or len(out) > 1500:
+        return
+    try:
+        role, name = node.getRoleName(), (node.name or '').strip()
+        states = node.getState()
+        if role in ROLES and (name or role in ('text', 'entry', SECRET_ROLE)) and states.contains(pyatspi.STATE_SHOWING):
+            box = None
+            try:
+                e = node.queryComponent().getExtents(pyatspi.DESKTOP_COORDS)
+                box = [e.x, e.y, e.width, e.height]
+            except Exception:
+                pass
+            out.append({'id': len(out) + 1, 'app': app, 'role': role, 'name': name[:120], 'box': box,
+                        'enabled': bool(states.contains(pyatspi.STATE_ENABLED)), '_node': node})
+        for i in range(node.childCount):
+            walk(pyatspi, node.getChildAtIndex(i), app, out, depth + 1)
+    except Exception:
+        pass
+
+
+def read_screen():
+    try:
+        import pyatspi
+    except ImportError:
+        fail('python3-pyatspi is not installed')
+    out = []
+    for app in pyatspi.Registry.getDesktop(0):
+        if app is not None:
+            walk(pyatspi, app, app.name or '', out)
+    return pyatspi, out
+
+
+def find(target):
+    pyatspi, items = read_screen()
+    try:
+        with open(STATE) as f:
+            saved = {c['id']: c for c in json.load(f)['controls']}
+    except Exception:
+        fail('call "screen" first: ids come from the last screen that was read')
+    want = saved.get(int(target)) if str(target).isdigit() else None
+    if not want:
+        fail(f'no control with id {target} on the last screen')
+    # The screen may have changed since it was read: the control is found again by what it is, not by its number.
+    same = [c for c in items if (c['app'], c['role'], c['name']) == (want['app'], want['role'], want['name'])]
+    if not same:
+        fail(f"\"{want['name']}\" is not on the screen any more: read the screen again")
+    return pyatspi, same[0]
+
+
+def for_the_person(control):
+    return control['role'] == SECRET_ROLE or any(w in control['name'].lower() for w in PERSON_ONLY)
+
+
+def public(control):
+    return {k: v for k, v in control.items() if not k.startswith('_')}
+
+
+def main(argv):
+    if len(argv) < 2 or argv[1] in ('-h', '--help'):
+        print(__doc__)
+        return 0
+    cmd, args = argv[1], argv[2:]
+    if cmd == 'screen':
+        _, items = read_screen()
+        controls = [public(c) for c in items]
+        with open(STATE, 'w') as f:
+            json.dump({'controls': controls}, f, ensure_ascii=False)
+        print(json.dumps({'ok': True, 'controls': controls}, ensure_ascii=False))
+        return 0
+    if cmd == 'click' and args:
+        _, c = find(args[0])
+        if for_the_person(c):
+            fail(f"refused: \"{c['name']}\" is for the person, not for an AI", 3)
+        if not c['enabled']:
+            fail(f"\"{c['name']}\" is greyed out")
+        try:
+            act = c['_node'].queryAction()
+            names = [act.getName(i) for i in range(act.nActions)]
+            act.doAction(next((n for n, a in enumerate(names) if a in ('click', 'press', 'activate')), 0))
+        except Exception:
+            if not c['box']:
+                fail(f"\"{c['name']}\" cannot be pressed")
+            x, y, w, h = c['box']
+            run('xdotool', 'mousemove', str(x + w // 2), str(y + h // 2), 'click', '1')
+        print(json.dumps({'ok': True, 'pressed': c['name']}, ensure_ascii=False))
+        return 0
+    if cmd == 'text' and args:
+        _, c = find(args[0])
+        try:
+            t = c['_node'].queryText()
+            value = t.getText(0, t.characterCount)
+        except Exception:
+            value = c['name']
+        print(json.dumps({'ok': True, 'text': value}, ensure_ascii=False))
+        return 0
+    if cmd == 'type' and args:
+        pyatspi, items = read_screen()
+        focused = [c for c in items if c['_node'].getState().contains(pyatspi.STATE_FOCUSED)]
+        if any(for_the_person(c) for c in focused):
+            fail('refused: a secret field is filled in by the person, not by an AI', 3)
+        run('xdotool', 'type', '--delay', '40', ' '.join(args))
+        print(json.dumps({'ok': True}))
+        return 0
+    if cmd == 'key' and args:
+        run('xdotool', 'key', *args)
+        print(json.dumps({'ok': True}))
+        return 0
+    if cmd == 'shot' and args:
+        run('scrot', '--overwrite', args[0])
+        print(json.dumps({'ok': True, 'file': args[0], 'bytes': os.path.getsize(args[0])}))
+        return 0
+    if cmd == 'open' and args:
+        subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        time.sleep(float(os.environ.get('FLISK_CONTROL_OPEN_WAIT', '3')))
+        print(json.dumps({'ok': True}))
+        return 0
+    fail('unknown command; run with --help')
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv))

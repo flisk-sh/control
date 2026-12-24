@@ -61,7 +61,7 @@ Keys are saved in `~/.flisk-control/key` (Flisk) and `~/.flisk-control/claude-ke
 ## Not there yet
 
 - No screenshots, so it cannot see pictures, or apps that hide their controls from Accessibility.
-- macOS only.
+- The app is for macOS only. For a Linux computer with no monitor there is an early command-line version: [scripts/linux](scripts/linux/README.md).
 - Not signed by Apple. The first open needs a step: open the app, then System Settings, Privacy and Security, Open Anyway.
 - Hearing needs the internet. Words take about one to three seconds after you stop talking, sometimes more.
 - It does not ask before following a link or switching a tab or checkbox, unless the name sounds risky.
