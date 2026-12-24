@@ -35,7 +35,15 @@ It opens the model (IFC) and saves the FreeCAD project, a floor plan with rooms,
 
 FreeCAD's own script does this. `hands.py` shows the second way: Flisk Control opens FreeCAD's menu File, "Save a Copy", types a name and presses Save, all by name.
 
-It does not design a house: the model comes from the task's AI, made with code. It saves no Archicad file (`.pln`).
+### From a description to drawings, on a cloud computer
+
+    pod.sh house.json out/
+
+An AI writes numbers and names, not geometry: walls as boxes, openings along a wall, rooms, a roof ([example](design/house.example.json); the format is at the top of `design/house.py`). `house.py` makes the model from it, refuses what cannot be built with one sentence that says which item is wrong, and names each room whose area is more than 2 % off the task.
+
+`pod.sh` does everything on a fresh Debian 13 computer that has nothing installed: 58 seconds on a Daytona computer of fleet with 2 processors and 4 GB (2026-12-24). `out/done.json` is written last.
+
+One storey, walls along x and y, one gable roof. It saves no Archicad file (`.pln`); the `model.ifc` is there to open in Archicad.
 
 ## How it works
 
