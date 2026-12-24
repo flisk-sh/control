@@ -15,7 +15,7 @@ fi
 # The system's own Python: FreeCAD uses that one, and a cloud computer often has another one first in its PATH.
 /usr/bin/python3 -c 'import ifcopenshell' 2>/dev/null || $root /usr/bin/python3 -m pip install -q --break-system-packages --no-cache-dir --only-binary :all: "$(grep -o 'ifcopenshell==[0-9a-z.]*' "$here/Dockerfile")" >>"$out/install.log" 2>&1 || finish false install
 export PATH="$here:$here/..:/usr/bin:$PATH"
-/usr/bin/python3 "$here/house.py" "$house" "$out/model.ifc" >"$out/house-report.json" || finish false model
+/usr/bin/python3 "$here/house.py" "$out/model.ifc" <"$house" >"$out/house-report.json" || finish false model
 cp "$here/../desk.sh" "$here/" 2>/dev/null
 flisk-design "$out/model.ifc" "$out" >/dev/null || finish false drawings
 finish true drawings

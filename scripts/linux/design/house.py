@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Makes a building model (IFC) from a plain description of a one-storey house, so an AI writes numbers and not geometry.
 
-  house.py house.json model.ifc      checks the description, writes the model, prints what does not fit the task
+  house.py model.ifc < house.json    checks the description, writes the model, prints what does not fit the task
 
 All sizes are metres, 0 is the finished floor. x goes right on the plan, y goes up. See house.example.json.
 
@@ -297,14 +297,13 @@ def build(d, c, path):
 
 
 def main(argv):
-    if len(argv) != 3:
+    if len(argv) != 2:
         print(__doc__)
         return 1
     try:
-        with open(argv[1], encoding='utf-8') as file:
-            d = json.load(file)
+        d = json.loads(sys.stdin.buffer.read().decode('utf-8'))
         c = check(d)
-        count = build(d, c, argv[2])
+        count = build(d, c, argv[1])
     except (Wrong, json.JSONDecodeError, KeyError, TypeError, AttributeError, ValueError) as error:
         print(json.dumps({'ok': False, 'error': str(error) or type(error).__name__}, ensure_ascii=False))
         return 1

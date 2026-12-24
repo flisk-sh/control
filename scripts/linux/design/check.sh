@@ -29,8 +29,7 @@ example = json.load(open('/opt/flisk/house.example.json'))
 def house(change, name):
     x = json.loads(json.dumps(example))
     change(x)
-    json.dump(x, open('x.json', 'w'))
-    out = subprocess.run(['python3', '/opt/flisk/house.py', 'x.json', name], capture_output=True, text=True)
+    out = subprocess.run(['python3', '/opt/flisk/house.py', name], input=json.dumps(x), capture_output=True, text=True)
     return out.returncode, json.loads(out.stdout)
 
 
