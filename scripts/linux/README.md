@@ -23,6 +23,20 @@ Every command prints one line of JSON. Exit code 0 is done, 1 failed, 3 refused.
 
 It builds a small Debian computer (Docker), opens a calculator on a screen with no monitor, presses `1 8 * 8 . 4 =` by the names of the buttons, reads `151.2` back from the display and takes a picture. It needs no AI and no key.
 
+## A design program on it
+
+    scripts/linux/design/test.sh
+
+`design/` is a bigger computer (about 3 GB) with FreeCAD, for a task that hands in drawings of a building:
+
+    flisk-design model.ifc out/
+
+It opens the model (IFC) and saves the FreeCAD project, a floor plan with rooms, areas, axes and overall sizes (PDF and PNG), four views and an exploded view, then opens the project again to check it. `report.json` says what was made. `FLISK_OUTER_FINISH=8` takes 8 mm of plaster off the overall sizes, `FLISK_PLAN_CUT` is the height of the cut in metres.
+
+FreeCAD's own script does this. `hands.py` shows the second way: Flisk Control opens FreeCAD's menu File, "Save a Copy", types a name and presses Save, all by name.
+
+It does not design a house: the model comes from the task's AI, made with code. It saves no Archicad file (`.pln`).
+
 ## How it works
 
 | Part | With |
@@ -40,5 +54,6 @@ A field for a secret is never typed into, and a button that agrees to terms or a
 
 - **It is a script, not the Swift core.** `TalkCore` does not build on Linux today, for three small reasons: `Brain.swift` and `Hearing.swift` need `FoundationNetworking`, and `ClaudeLogin.swift` uses a constant that only macOS has. Tried with Swift 5.10 on 2026-12-24.
 - **A program that draws its own window** (a CAD drawing, a game) publishes no names. For those there is only the picture, and nothing here reads a picture yet.
+- **A Qt program such as FreeCAD sometimes shows no names**, mostly when the computer is busy: with two tests at once on two processors about half of the starts were silent, with one test alone all of them spoke. `open` tries three times and answers with `names`; 0 means that only the program's script or a picture is left. The cause was not found.
 - **No list of allowed programs, no log, no stop key.** They are needed before an AI on a server may use this for a person.
 - **A program made only for Windows or macOS does not run here.** Whether one runs through a Windows layer has to be tried for each program.
