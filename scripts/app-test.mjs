@@ -1,0 +1,35 @@
+// The app that people run: opens a session from the menu, connects with remote.mjs over the live relay, presses Allow, types and stops.
+//   node scripts/app-test.mjs PATH/"Flisk Control.app"     macOS, with Accessibility allowed for the terminal. Pictures go to build/app-test.
+import { execFileSync, spawn } from 'node:child_process';
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+const root = new URL('..', import.meta.url).pathname, out = join(root, 'build/app-test');
+mkdirSync(out, { recursive: true });
+const sleep = (ms) => new Promise((f) => setTimeout(f, ms));
+const osa = (s) => execFileSync('osascript', ['-e', s], { encoding: 'utf8', timeout: 30000 }).trim();
+const shot = (n) => execFileSync('screencapture', ['-x', '-t', 'jpg', join(out, n + '.jpg')]);
+const inApp = (s) => osa(`tell application "System Events" to tell process "FliskControl"\n${s}\nend tell`);
+const run = (...a) => new Promise((done) => { const p = spawn(process.execPath, [join(root, 'website/public/remote.mjs'), ...a]); let t = ''; p.stdout.on('data', (d) => (t += d)); p.stderr.on('data', (d) => (t += d)); p.on('close', (code) => done({ code, t })); });
+const must = (ok, what, more = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) { shot('failed'); console.log(more); process.exit(1); } };
+const all = () => inApp('set t to ""\nrepeat with w in windows\nrepeat with e in (entire contents of w)\ntry\nset t to t & (role of e) & "|" & (name of e as text) & "|" & (value of e as text) & "\\n"\nend try\nend repeat\nend repeat\nreturn t');
+const press = (name) => inApp(`repeat with w in windows\nrepeat with e in (entire contents of w)\ntry\nif role of e is "AXButton" and (name of e is "${name}" or description of e is "${name}") then\nclick e\nreturn "yes"\nend if\nend try\nend repeat\nend repeat\nreturn "no"`);
+
+execFileSync('defaults', ['write', 'si.flisk.control', 'firstRunDone', '-bool', 'true']);
+// Started from here, not with `open`, so that it may use the Accessibility permission of this terminal.
+const app = spawn(join(process.argv[2], 'Contents/MacOS/FliskControl'), { stdio: 'ignore' });
+process.on('exit', () => app.kill()); await sleep(4000);
+execFileSync('open', ['-a', 'TextEdit']); await sleep(3000);
+osa('tell application "TextEdit" to make new document'); osa('tell application "TextEdit" to activate'); await sleep(1500);
+inApp('click menu bar item 1 of menu bar 2'); await sleep(700); shot('1-menu');
+inApp('click menu item "Let someone control this Mac..." of menu 1 of menu bar item 1 of menu bar 2'); await sleep(5000); shot('2-code');
+const seen = all(), code = seen.match(/FC-[0-9A-Z-]{35}/)?.[0];
+must(code, 'the code is on screen', seen); must(/Ready\./.test(seen), 'the app reached the live relay', seen);
+const hello = run('connect', code, '--name', 'Claude (test)'); await sleep(4000); shot('3-allow');
+must(press('Allow') === 'yes', 'Allow was pressed', all());
+const h = await hello; must(h.code === 0, 'the helper is in', h.t); console.log(h.t); shot('4-bar');
+const field = h.t.match(/^ *(\d+) field/m)?.[1];
+const typed = await run('type', 'Hello from far away', ...(field ? ['--into', field] : []));
+must(typed.code === 0 && osa('tell application "TextEdit" to get text of document 1').includes('Hello from far away'), 'typing arrives in TextEdit', typed.t); shot('5-typed');
+must(press('Stop') === 'yes', 'Stop was pressed', all()); await sleep(1500);
+const after = await run('type', 'too late'); must(after.code !== 0, 'nothing works after Stop', after.t); console.log(after.t); shot('6-after');
+process.exit(0);

@@ -1,0 +1,43 @@
+# Flisk Control in real apps on a Mac: Chrome, Safari, TextEdit and its own windows. Slower than CI, so it runs only when
+# these tests or the Mac code change, or by hand before a release.
+name: Mac apps
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ["Sources/**", "scripts/browser-test.mjs", "scripts/app-test.mjs", "scripts/e2e.sh", ".github/workflows/mac-apps.yml"]
+permissions:
+  contents: read
+concurrency:
+  group: mac-apps-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+jobs:
+  mac:
+    name: Browsers and windows
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: bash scripts/compile.sh && bash scripts/bundle.sh
+      - name: The app's own windows
+        run: node scripts/app-test.mjs "$PWD/build/Flisk Control.app"
+      - name: Browsers
+        if: always()
+        run: node scripts/browser-test.mjs
+      - name: The test window
+        if: always()
+        run: |
+          brew install --quiet oven-sh/bun/bun
+          bash scripts/e2e.sh
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: always()
+        with:
+          name: pictures
+          path: |
+            build/app-test/*.jpg
+            build/browser-test/*.jpg
