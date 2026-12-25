@@ -76,7 +76,7 @@ func loopTests() async {
     equal(one.brainSaw.count, 1)
   }
   await test("instant click on a risky label asks, then runs only on yes") {
-    let r = Rig()
+    let r = Rig(); r.screens = [mail(), mail(), mail(send: "Sent")]
     await r.loop().handle("click send")
     equal(r.questions, ["Click \"Send\" in Mail?"]); equal(r.ran, [.click(2)]); equal(r.brainSaw.count, 0)
     equal(r.events.last, .finished("Clicked \"Send\"."))

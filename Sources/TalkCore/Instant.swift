@@ -298,15 +298,12 @@ private let pointing: Set<String> = ["first", "second", "third", "fourth", "fift
 
 private func clicking(_ raw: String, _ screen: Screen?) -> Action? {
   guard let screen else { return nil }
-  var t = raw
-  for p in ["on ", "the "] where t.lowercased().hasPrefix(p) { t = String(t.dropFirst(p.count)) }
-  var targets = [fold(t)]
-  for suffix in [" button", " link", " tab", " icon"] where targets[0].hasSuffix(suffix) {
-    targets.append(String(targets[0].dropLast(suffix.count)))
-  }
+  let targets = names(raw)
   let candidates = screen.elements.filter { $0.role != "text" && !fold($0.label).isEmpty }
   for target in targets where !target.isEmpty {
-    let exact = candidates.filter { fold($0.label) == target }
+    let all = candidates.filter { fold($0.label) == target }
+    let inPage = all.filter { !$0.local }                      // the page comes before a tab or bookmark of the same name
+    let exact = inPage.isEmpty ? all : inPage
     if !exact.isEmpty { return exact.count == 1 ? .click(exact[0].id) : nil }
   }
   for target in targets where target.count >= 3 {
@@ -316,6 +313,26 @@ private func clicking(_ raw: String, _ screen: Screen?) -> Action? {
     if !near.isEmpty { return near.count == 1 ? .click(near[0].id) : nil }
   }
   return nil
+}
+
+/// What a person may mean by "the Send button": the words as said, and without the kind of thing.
+private func names(_ raw: String) -> [String] {
+  var t = raw
+  for p in ["on ", "the "] where t.lowercased().hasPrefix(p) { t = String(t.dropFirst(p.count)) }
+  var out = [fold(t)]
+  for suffix in [" button", " link", " tab", " icon"] where out[0].hasSuffix(suffix) { out.append(String(out[0].dropLast(suffix.count))) }
+  return out
+}
+
+/// For a request that is only "click <name>": the name as said when `label` is something else, or nil when it fits.
+/// A request with more parts, or one that points ("the second link"), names no single thing, so it gives nil too.
+func otherName(_ label: String, than heard: String) -> String? {
+  let c = collapse(cleanTail(stripLead(heard)))
+  guard let rest = after("click", c) ?? after("tap", c) ?? after("press", c) ?? without(#"^(?:натисни|клікни|нажми|кликни)\s+(?:на\s+)?"#, c) else { return nil }
+  let said = names(rest), have = words(rest)
+  if said.allSatisfy(\.isEmpty) || said.contains(fold(label)) || have.contains(where: pointing.contains) { return nil }
+  if rest.contains(",") || have.contains(where: ["and", "then", "і", "й", "та", "потім", "и", "потом"].contains) { return nil }
+  return said.last
 }
 
 /// Whole words only: "send" is in "Send now" but not in "Resend".

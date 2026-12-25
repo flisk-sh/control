@@ -21,6 +21,8 @@ public func judge(_ action: Action, on screen: Screen, request: String) -> Verdi
     let label = one(el.label)
     if label.isEmpty { return .confirm("Click an unnamed \(el.role) in \(app)?") }
     if clickNeedsAsk(label) || unexpected(el, label, request) { return .confirm("Click \"\(short(label, 40))\" in \(app)?") }
+    // "flisk.si" is not "flisk.si, Unread messages": a name that only looks like what was said is asked about.
+    if let said = otherName(label, than: request) { return .confirm("Click \"\(short(label, 40))\" in \(app)? You said \"\(short(said, 40))\".") }
     return .allow
 
   case .type(let text, let into):
@@ -177,7 +179,8 @@ private func normalizedLabel(_ s: String) -> String {
 }
 
 private func risky(_ label: String) -> Bool {
-  var have = tokens(normalizedLabel(label))
+  // "si" is yes in Spanish and also the end of an address such as flisk.si. Only that ending is dropped, the rest is still read.
+  var have = tokens(normalizedLabel(label).replacingOccurrences(of: #"(?<=[\p{L}\p{N}])\.si(?![\p{L}\p{N}])"#, with: "", options: [.regularExpression, .caseInsensitive]))
   have += have.compactMap { t in
     t.contains(where: { $0.isASCII && $0.isLetter }) && !t.allSatisfy(\.isASCII) ? String(t.map { lookalikes[$0] ?? $0 }) : nil
   }

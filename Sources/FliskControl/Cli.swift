@@ -1,5 +1,6 @@
-// Headless mode for testing: flisk-control --say "open Notes" [--dry-run] [--target-pid N] [--base-url URL] [--model M] [--key-file PATH]
+// Headless mode for testing: flisk-control --say "open Notes" [--dry-run] [--target-pid N] [--base-url URL] [--model M] [--key-file PATH] [--site HOST]
 // One line per event. A confirmation is asked on stdin as y/n; end of input means no.
+// --site HOST acts only while that site is in front, and reads no other page to the AI.
 // Exit code: 0 finished, 1 failed, 2 stopped or declined. There is no flag that skips confirmations.
 #if TESTING
 import Foundation
@@ -30,6 +31,9 @@ func runCLI(_ args: [String]) -> Never {
   func value(_ flag: String) -> String? { args.firstIndex(of: flag).flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil } }
   guard let say = value("--say"), !say.isEmpty else { line("failed: --say needs some words."); exit(1) }
   let dry = args.contains("--dry-run")
+  let site = value("--site")
+  // A limit that was asked for but is empty must not turn into no limit.
+  if args.contains("--site"), site == nil || site!.isEmpty || site!.hasPrefix("--") { line("failed: --site needs a host, such as example.com."); exit(1) }
   let outcome = Outcome()
 
   // The saved Flisk key is used only for the Flisk address. Any other address gets only the key the caller gives.
@@ -50,7 +54,7 @@ func runCLI(_ args: [String]) -> Never {
   let ax = AXScreenReader(targetPID: pid)
   let reader = RecordingReader(ax)
   let loop = TalkLoop(
-    reader: reader, runner: MacActionRunner(reader: ax), brain: MessagesBrain(config: config), dryRun: dry,
+    reader: reader, runner: MacActionRunner(reader: ax), brain: MessagesBrain(config: config), dryRun: dry, site: site,
     confirm: { question in
       line("confirm: \(question) (y/n)")
       let yes: Bool = await withCheckedContinuation { c in
