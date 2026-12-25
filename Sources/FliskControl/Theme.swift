@@ -96,9 +96,9 @@ struct SecondaryButton: ButtonStyle {
 
 /// The text shown in the first run window and in the menu. Kept in one place so they never differ.
 enum Words {
-  static let leaves = "When you talk, the sound of your words goes to Flisk, where a speech model turns it into text. Flisk does not keep the sound. Silence is not sent, and typing sends no sound. No picture of your screen is taken. When a request needs the AI, Flisk Control sends your words and the names and text of the controls in the front window to the AI in use: Flisk's free AI, unless you pick another. The free Flisk AI can include outside free model providers, so do not use it with private windows open."
+  static let leaves = "When you talk, the sound of your words goes to Flisk, where a speech model turns it into text. Flisk does not keep the sound. Silence is not sent, and typing sends no sound. No picture of your screen is taken, unless you start a remote session and tick pictures. When a request needs the AI, Flisk Control sends your words and the names and text of the controls in the front window to the AI in use: Flisk's free AI, unless you pick another. The free Flisk AI can include outside free model providers, so do not use it with private windows open."
   static let short = "What you say goes to Flisk to become words, and the sound is not kept. When a request needs the AI, your words and the text of the front window go to the AI you pick."
-  static let stays = "Fields that macOS marks as password fields are never read. Fields named like a password, code or card are hidden too, and terminals, settings and password managers are read by control names only."
+  static let stays = "Fields that macOS marks as password fields are never read. Fields named like a password, code or card are hidden too, and terminals, settings and password managers are read by control names only. In a remote session, which only you can start, the person you allow gets the text of the front window, sealed so that Flisk cannot read it."
   static let dryRun = "Dry run shows what Flisk Control would click and type, but does nothing, so you can check it first."
   static let hotkey = "Control+Option+Space to talk (add Command if it switches language)"
 }

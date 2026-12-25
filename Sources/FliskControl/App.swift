@@ -19,6 +19,9 @@ import TalkMac
   private var item: NSStatusItem!
   private let statusLine = NSMenuItem(title: "Ready", action: nil, keyEquivalent: "")
   private let dryItem = NSMenuItem(title: "Dry run", action: #selector(toggleDry), keyEquivalent: "")
+  private let remoteItem = NSMenuItem(title: "", action: #selector(toggleRemote), keyEquivalent: "")
+  private lazy var remote = Remote(confirm: { [weak self] q in await self?.hud.confirm(q) ?? false }, dropQuestion: { [weak self] in self?.hud.answer(false) },
+                                   doing: { [weak self] t in self?.hud.show(.answer(t)) }, isDry: { [weak self] in self?.prefs.dryRun ?? true })
   private var windows: [String: NSWindow] = [:]
   private var retry: Timer?
   private var generation = 0          // each request gets one; events from an older one are dropped
@@ -215,7 +218,8 @@ import TalkMac
   /// Esc twice: stop the work, the voice and any question.
   private func stopAll() {
     // Esc twice is common in editors: with nothing going on, stay out of the way.
-    guard working || listener != nil || answering != nil || speaker.isSpeaking else { return }
+    guard working || remote.isOn || listener != nil || answering != nil || speaker.isSpeaking else { return }
+    remote.stop()
     stopRunning()
     hud.show(.answer("Stopped."))
     status("Ready")
@@ -239,6 +243,8 @@ import TalkMac
     m.addItem(.separator())
     dryItem.target = self
     m.addItem(dryItem)
+    remoteItem.target = self
+    m.addItem(remoteItem)
     m.addItem(link("Settings...", #selector(openSettings), ","))
     m.addItem(link("What leaves this Mac", #selector(showPrivacy), ""))
     m.addItem(.separator())
@@ -254,11 +260,20 @@ import TalkMac
 
   private func status(_ s: String) { statusLine.title = s }
 
-  func menuNeedsUpdate(_ menu: NSMenu) { dryItem.state = prefs.dryRun ? .on : .off }
+  func menuNeedsUpdate(_ menu: NSMenu) {
+    dryItem.state = prefs.dryRun ? .on : .off
+    remoteItem.title = remote.isOn ? "Stop remote control" : "Let someone control this Mac..."
+  }
 
   @objc private func stopFromMenu() { stopAll() }
+  @objc private func toggleRemote() {
+    if remote.isOn { remote.stop(); return }
+    // Without this permission a session could do nothing: ask for it first.
+    if !Permissions.accessibility(ask: true) { hud.show(.error("Accessibility is off.", nextStep(for: "accessibility"))); return }
+    remote.start()
+  }
   @objc private func toggleDry() { prefs.dryRun.toggle() }
-  @objc private func quit() { stopRunning(); NSApp.terminate(nil) }
+  @objc private func quit() { remote.stop(); stopRunning(); NSApp.terminate(nil) }
   private func openWelcome() { open("first", "Welcome to Flisk Control") { FirstRunView(prefs: self.prefs) { self.close("first") } } }
   @objc private func openSettings() { open("settings", "Flisk Control Settings") { SettingsView(prefs: self.prefs) } }
   @objc private func showPrivacy() {

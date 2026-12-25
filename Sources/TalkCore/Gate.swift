@@ -13,7 +13,7 @@ public func judge(_ action: Action, on screen: Screen, request: String) -> Verdi
     // A "name" that is an address is opened as one, so it gets every check an address gets.
     if let u = address(name) { return judge(.openURL(u), on: screen, request: request) }
     // Apps that can run commands or change settings need a yes unless the person named them.
-    if sensitiveApps.contains(fold(name)) && !fold(request).contains(fold(name)) { return .confirm("Open \(name)?") }
+    if isSensitiveApp(name) && !fold(request).contains(fold(name)) { return .confirm("Open \(name)?") }
     return .allow
 
   case .click(let id):
@@ -223,6 +223,12 @@ private let harmless: Set<String> = Set(tokens("""
 private let sensitiveApps: Set<String> = Set(["Terminal", "iTerm", "iTerm2", "System Settings", "System Preferences", "Keychain Access",
                                                "Passwords", "Script Editor", "Automator", "Shortcuts", "Activity Monitor"].map(fold))
 
+/// The runner drops ".app" and also takes the start of a name, so "Term" and "terminal.app" count as Terminal here.
+private func isSensitiveApp(_ name: String) -> Bool {
+  let n = fold(name).replacingOccurrences(of: ".app", with: "").trimmingCharacters(in: .whitespaces)
+  return !n.isEmpty && sensitiveApps.contains { $0.hasPrefix(n) }
+}
+
 private let harmlessSymbols: Set<String> = ["×", "✕", "✖", "+", "−", "-", "‹", "›", "<", ">", "«", "»", "←", "→", "↑", "↓", "…", "⋯", "⋮", "☰", "▶", "⏸", "?"]
 private let safeCmdKeys: Set<String> = ["a", "c", "v", "x", "z", "f", "t", "l", "r", "[", "]", "=", "-", "+", "0"]
 
@@ -249,6 +255,35 @@ private func careful(_ bundleID: String) -> Bool {
   let b = bundleID.lowercased()
   return carefulIDs.contains(b) || carefulPrefixes.contains { b.hasPrefix($0) }
 }
+
+// MARK: remote sessions
+
+/// The same gate for a step that comes from a remote session (docs/adr/0006). `free` is the person's choice in the Allow window
+/// to skip the questions. What the gate refuses stays refused, and apps that can run commands or change settings always ask.
+public func judgeRemote(_ action: Action, on screen: Screen, free: Bool) -> Verdict {
+  var request = ""
+  if case .click(let id) = action {
+    // The other side picked this very item, which is what naming it means here. Risky names still ask.
+    request = screen.element(id)?.label ?? ""
+  }
+  let verdict = judge(action, on: screen, request: request)
+  if case .refuse = verdict { return verdict }
+  var always = false
+  switch action {
+  case .open(let name): always = isSensitiveApp(name)
+  case .click, .type, .press: always = remoteCareful(screen.bundleID)
+  default: break
+  }
+  if always {
+    if case .confirm = verdict { return verdict }
+    if case .click(let id) = action { return .confirm("Click \"\(short(screen.element(id)?.label ?? "", 40))\" in \(screen.app)?") }
+    return .confirm("Go on in \(screen.app)?")
+  }
+  return free ? .allow : verdict
+}
+
+private let scriptApps: Set<String> = ["com.apple.scripteditor2", "com.apple.automator", "com.apple.shortcuts", "com.apple.activitymonitor"]
+func remoteCareful(_ bundleID: String) -> Bool { careful(bundleID) || scriptApps.contains(bundleID.lowercased()) }
 
 // MARK: key combos
 

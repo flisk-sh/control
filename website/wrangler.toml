@@ -9,8 +9,22 @@ routes = [{ pattern = "control.flisk.si", custom_domain = true }]
 directory = "./public"
 binding = "ASSETS"
 not_found_handling = "404-page"
-# Only the download link runs code. Everything else is a static file, which costs no Worker requests.
-run_worker_first = ["/download/*"]
+# Only the download link and the relay for remote sessions run code. Everything else is a static file, which costs no Worker requests.
+run_worker_first = ["/download/*", "/remote/*"]
+
+# The relay for remote sessions (docs/adr/0003). SQLite-backed Durable Objects are part of Cloudflare's free plan.
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "Room"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Room"]
+
+[[ratelimits]]
+name = "REMOTE_LIMIT"
+namespace_id = "4101"
+simple = { limit = 240, period = 60 }
 
 # Stored logs: errors and console lines, not a record of every request (invocation_logs).
 [observability.logs]

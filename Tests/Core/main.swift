@@ -10,6 +10,7 @@ await loopTests()
 await brainTests()
 await hearingTests()
 await claudeLoginTests()
+await remoteTests()
 
 print(failed == 0 ? "\(passed) tests passed" : "\(failed) FAILED, \(passed) passed")
 exit(failed == 0 ? 0 : 1)

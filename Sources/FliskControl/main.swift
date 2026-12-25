@@ -15,5 +15,8 @@ if CommandLine.arguments.contains("--say") {
   if getppid() == 1 { print("failed: --say only works when the program is run directly."); exit(1) }
   runCLI(CommandLine.arguments)
 }
+if let i = CommandLine.arguments.firstIndex(of: "--remote-test"), i + 1 < CommandLine.arguments.count, getppid() != 1 {
+  runRemoteTest(CommandLine.arguments[i + 1])
+}
 #endif
 MainActor.assumeIsolated { startApp() }
