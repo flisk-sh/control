@@ -27,8 +27,14 @@ const press = async (what, left = 0.35, right = 0.65, top = 0.025, bottom = 0.6)
   execFileSync('/usr/bin/sips', ['-s', 'format', 'bmp', png, '--out', bmp], { stdio: 'ignore', timeout: 20000 });
   const b = readFileSync(bmp), start = b.readUInt32LE(10), w = b.readInt32LE(18), high = b.readInt32LE(22), h = Math.abs(high), n = b.readUInt16LE(28) / 8, row = Math.ceil((w * n) / 4) * 4;
   const green = (x, y) => { const o = start + (high > 0 ? h - 1 - y : y) * row + x * n, [bl, g, r] = [b[o], b[o + 1], b[o + 2]]; return g - r > 80 && g - bl > 20 && g > 90 && g < 180 && r < 70; };
+  // From the bottom up to the first row that is green over the width of a button, so that a green spot in the Dock does not count.
   let low = -1; const xs = [], ys = [];
-  for (let y = Math.floor(h * bottom); y > h * top && (low < 0 || y > low - 30); y--) for (let x = Math.floor(w * left); x < w * right; x++) if (green(x, y)) { if (low < 0) low = y; xs.push(x); ys.push(y); }
+  for (let y = Math.floor(h * bottom); y > h * top && (low < 0 || y > low - 30); y--) {
+    const at = []; for (let x = Math.floor(w * left); x < w * right; x++) if (green(x, y)) at.push(x);
+    if (low < 0 && at.length < w / 60) continue;
+    if (low < 0) low = y;
+    for (const x of at) { xs.push(x); ys.push(y); }
+  }
   must(xs.length > 200, `the green button for "${what}" is on screen`, `${xs.length} green points in ${w}x${h}`);
   const mid = (a) => (a.reduce((m, v) => Math.min(m, v), Infinity) + a.reduce((m, v) => Math.max(m, v), 0)) / 2;
   await clickAt(mid(xs) / w, mid(ys) / h);
@@ -45,7 +51,7 @@ const menu = (item) => { inApp('click menu bar item 1 of menu bar (count of menu
 /// Runs a step of the helper. When the Mac asks the person first, the green button is pressed. Says if it asked.
 const step = async (...a) => {
   const going = run(...a), asked = (await Promise.race([going, sleep(6000)])) === undefined;
-  if (asked) { shot('asked-' + a[0]); await press(`yes to ${a[0]}`, 0.5, 0.65, 0.8, 0.96); }
+  if (asked) { shot('asked-' + a[0]); await press(`yes to ${a[0]}`, 0.56, 0.62, 0.8, 0.94); }
   const r = await Promise.race([going, sleep(20000)]);
   return { ...(r ?? { code: 1, t: 'no answer in 20 seconds' }), asked };
 };
