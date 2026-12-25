@@ -47,7 +47,7 @@ jobs:
       # A cloud session can read logs but not download artifacts, so the windows are in the log too.
       - if: failure() || success()
         run: |
-          for f in build/app-test/*.jpg; do
+          for f in build/app-test/*.jpg build/browser-test/*.jpg; do
             sips -Z 900 -s formatOptions 50 "$f" --out /tmp/small.jpg > /dev/null
             echo "PICTURE $(basename "$f") $(base64 -i /tmp/small.jpg)"
           done

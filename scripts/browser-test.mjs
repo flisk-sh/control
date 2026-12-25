@@ -49,8 +49,11 @@ const fresh = (reply = 'n') => { hits = []; prompts = []; delay = 0; answer = re
 
 for (const app of process.argv.length > 2 ? process.argv.slice(2) : ['Google Chrome', 'Safari']) {
   console.log(`== ${app}`);
-  const show = async (url, wait = 2500) => { execFileSync('/usr/bin/open', app.includes('Chrome') && url === 'first' ? ['-a', app, '--args', '--no-first-run', '--no-default-browser-check'] : ['-a', app, ...(url === 'first' ? [] : [url])], { timeout: 90000 }); await sleep(wait); };
-  await show('first', 8000); await show(B, 4000); await show(A, 4000);
+  const show = async (url, wait = 2500) => { execFileSync('/usr/bin/open', ['-a', app, ...(url ? [url] : [])], { timeout: 30000 }); await sleep(wait); };
+  // Chrome is started by its own program: `open` never returned on GitHub's Macs, and these flags skip its welcome pages.
+  if (app === 'Google Chrome') { spawn(`/Applications/${app}.app/Contents/MacOS/${app}`, ['--no-first-run', '--no-default-browser-check', `--user-data-dir=${join(out, 'chrome')}`, B], { stdio: 'ignore', detached: true }).unref(); await sleep(20000); shot('Chrome-start'); }
+  else await show('', 8000);
+  await show(B, 4000); await show(A, 4000);
   await say('click nothing at all here', '--dry-run');                     // wakes the list of controls once
   shot(app.replace(' ', '-'));
 
