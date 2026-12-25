@@ -96,7 +96,7 @@ enum RemoteState: Equatable {
       try? await Task.sleep(for: .seconds(Self.askLife))
       if !Task.isCancelled { self?.settle(.silence) }
     }
-    let answer = await withCheckedContinuation { pending = $0 }
+    let answer: RemoteAnswer = await withCheckedContinuation { (c: CheckedContinuation<RemoteAnswer, Never>) in pending = c }
     guard round == mine else { return .no }
     switch answer {
     case .allow(let g):
@@ -112,7 +112,11 @@ enum RemoteState: Equatable {
     let p = pending; pending = nil
     p?.resume(returning: a)
   }
-  fileprivate func question(_ q: String, _ mine: Int) async -> Bool { round == mine ? await confirm(q) && round == mine : false }
+  fileprivate func question(_ q: String, _ mine: Int) async -> Bool {
+    guard round == mine else { return false }
+    let yes = await confirm(q)
+    return yes && round == mine            // Stop may have come first
+  }
   fileprivate func step(_ words: String, _ mine: Int) { if round == mine { doing(words) } }
   /// The other side ended it. Wait a moment so its last answer still goes out.
   fileprivate func ended(_ mine: Int) {
@@ -278,6 +282,7 @@ struct RemoteView: View {
 // MARK: test
 
 #if TESTING
+nonisolated(unsafe) private var testLink: RemoteLink?   // keeps it alive
 /// FliskControl --remote-test URL: the real desk and link with questions on stdin, for scripts/remote-e2e.sh.
 func runRemoteTest(_ relay: String) -> Never {
   final class Host: RemoteHost, @unchecked Sendable {
@@ -298,6 +303,7 @@ func runRemoteTest(_ relay: String) -> Never {
   let link = RemoteLink(relay: url, room: code.room, onAsk: { await desk.handle($0) }, onState: { print("connected: \($0)"); fflush(stdout) })
   print("code: \(code.text)"); fflush(stdout)
   link.start()
-  withExtendedLifetime(link) { dispatchMain() }
+  testLink = link
+  dispatchMain()
 }
 #endif

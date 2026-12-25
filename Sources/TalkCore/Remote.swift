@@ -47,7 +47,9 @@ public struct RemoteAsk: Codable, Sendable {
 public struct RemoteReply: Codable, Sendable {
   public struct Item: Codable, Sendable { public let id: Int, role: String, label: String, value: String, secure: Bool, focused: Bool }
   public struct View: Codable, Sendable { public let look: Int, app: String, window: String, items: [Item] }
-  public var ok: Bool, text: String, screen: View?, data: String?
+  public var ok: Bool, text: String
+  public var screen: View? = nil
+  public var data: String? = nil
 }
 
 public enum RemoteSeal {
