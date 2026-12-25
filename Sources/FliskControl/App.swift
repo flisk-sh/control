@@ -247,6 +247,7 @@ import TalkMac
     m.addItem(remoteItem)
     m.addItem(link("Settings...", #selector(openSettings), ","))
     m.addItem(link("What leaves this Mac", #selector(showPrivacy), ""))
+    m.addItem(link("Show what the AI gets", #selector(showScreenText), ""))
     m.addItem(.separator())
     m.addItem(link("Quit Flisk Control", #selector(quit), "q"))
     item.menu = m
@@ -283,6 +284,21 @@ import TalkMac
     a.informativeText = Words.leaves + "\n\n" + Words.stays
     a.addButton(withTitle: "OK")
     a.runModal()
+  }
+
+  /// The front window as the AI would get it, made by the same function that builds the request. Sends nothing.
+  @objc private func showScreenText() {
+    if !Permissions.accessibility(ask: true) { hud.show(.error("Accessibility is off.", nextStep(for: "accessibility"))); return }
+    Task { @MainActor in
+      do {
+        let text = renderScreen(try await AXScreenReader().read())
+        windows["screen"]?.close(); windows["screen"] = nil      // always a fresh look
+        open("screen", "What the AI gets") { ScreenTextView(text: text) }
+      } catch {
+        let why = (error as? TalkError)?.message ?? "I cannot see the screen."
+        hud.show(.error(why, nextStep(for: why)))
+      }
+    }
   }
 
   // MARK: Windows

@@ -14,7 +14,7 @@ Why remote sessions work the way they do. Facts about TeamViewer come from its [
 - [0010](0010-one-file-for-the-helper.md) The helper uses one file with no packages
 - [0011](0011-what-is-kept.md) What is kept, and where
 
-Proposed for the version after 0.2.0:
+For the version after 0.2.0:
 
 - [0012](0012-wait-for-the-first-page.md) Wait for the page when a browser has just started
 - [0013](0013-show-what-the-ai-gets.md) The person can see exactly what the AI gets

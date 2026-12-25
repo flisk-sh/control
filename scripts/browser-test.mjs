@@ -54,10 +54,6 @@ for (const app of process.argv.length > 2 ? process.argv.slice(2) : ['Google Chr
   if (app === 'Google Chrome') { spawn(`/Applications/${app}.app/Contents/MacOS/${app}`, ['--no-first-run', '--no-default-browser-check', `--user-data-dir=${join(out, 'chrome')}`, B], { stdio: 'ignore', detached: true }).unref(); await sleep(20000); shot('Chrome-start'); }
   else await show('', 8000);
   await show(B, 4000); await show(A, 4000);
-  // Chrome builds its list of controls only when asked, and just after a cold start on a slow Mac that can take longer than one request.
-  let looks = 0;
-  do { fresh(); await say('make the number on this page one higher', '--dry-run'); looks++; } while (!prompts[0]?.includes('Counter') && looks < 6);
-  console.log(`     the page was readable at look ${looks}`);
   shot(app.replace(' ', '-'));
 
   fresh(); let r = await say('make the number on this page one higher');

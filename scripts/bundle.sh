@@ -2,11 +2,11 @@
 # Builds "build/Flisk Control.app" with swiftc alone.
 #   scripts/bundle.sh            dev build for this Mac's architecture
 #   scripts/bundle.sh --release  arm64 + x86_64 joined with lipo, -O, zipped to build/Flisk-Control-macOS.zip
-# Signed ad hoc unless FLISK_CONTROL_SIGN_IDENTITY is set to a "Developer ID Application: ..." identity.
+# Signed ad hoc unless FLISK_CONTROL_SIGN_IDENTITY names a certificate: our own (scripts/signing.sh) or Apple's Developer ID.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 release=false; [ "${1:-}" = "--release" ] && release=true
-version="${FLISK_CONTROL_VERSION:-0.1.0}"; version="${version#v}"   # the release tag is v0.1.0, macOS wants 0.1.0
+version="${FLISK_CONTROL_VERSION:-$(tr -d "[:space:]" < VERSION)}"; version="${version#v}"
 app="build/Flisk Control.app"; tmp="build/bundle-tmp"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 

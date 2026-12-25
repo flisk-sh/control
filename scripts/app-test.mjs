@@ -1,8 +1,10 @@
 // The app that people run: opens a session from the menu, connects with remote.mjs over the live relay, presses Allow, types and stops.
 //   node scripts/app-test.mjs     macOS, after scripts/bundle.sh, with Accessibility allowed for the terminal. Pictures go to build/app-test.
 import { execFileSync, spawn } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { homedir } from 'node:os';
+import { basename, join } from 'node:path';
 const root = new URL('..', import.meta.url).pathname, out = join(root, 'build/app-test');
 mkdirSync(out, { recursive: true });
 const sleep = (ms) => new Promise((f) => setTimeout(f, ms));
@@ -12,6 +14,12 @@ process.on('uncaughtException', (e) => { console.log('FAIL ' + e.message); shot(
 const inApp = (s) => osa(`tell application "System Events" to tell process "FliskControl"\n${s}\nend tell`);
 const run = (...a) => new Promise((done) => { const p = spawn(process.execPath, [join(root, 'website/public/remote.mjs'), ...a]); let t = ''; p.stdout.on('data', (d) => (t += d)); p.stderr.on('data', (d) => (t += d)); p.on('close', (code) => done({ code, t })); });
 const must = (ok, what, more = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) { shot('failed'); console.log(more); process.exit(1); } };
+/// A real click with the mouse; x and y are parts of the screen's width and height.
+const clickAt = async (x, y) => {
+  execFileSync('/usr/bin/osascript', ['-l', 'JavaScript', '-e', `ObjC.import('CoreGraphics'); const s = $.CGDisplayBounds($.CGMainDisplayID()).size, at = { x: ${x} * s.width, y: ${y} * s.height };
+    for (const t of [5, 1, 2]) { $.CGEventPost(0, $.CGEventCreateMouseEvent($(), t, at, 0)); delay(0.15); }`], { timeout: 30000 });
+  await sleep(700);
+};
 // Scripts cannot see into these floating windows, so the test does what a person does: it finds the green button and clicks it with the mouse.
 const press = async (what) => {
   const png = join(out, 'now.png'), bmp = join(out, 'now.bmp');
@@ -23,9 +31,7 @@ const press = async (what) => {
   for (let y = Math.floor(h * 0.6); y > h * 0.025 && (low < 0 || y > low - 30); y--) for (let x = Math.floor(w * 0.35); x < w * 0.65; x++) if (green(x, y)) { if (low < 0) low = y; xs.push(x); ys.push(y); }
   must(xs.length > 200, `the green button for "${what}" is on screen`, `${xs.length} green points in ${w}x${h}`);
   const mid = (a) => (a.reduce((m, v) => Math.min(m, v), Infinity) + a.reduce((m, v) => Math.max(m, v), 0)) / 2;
-  execFileSync('/usr/bin/osascript', ['-l', 'JavaScript', '-e', `ObjC.import('CoreGraphics'); const k = $.CGDisplayBounds($.CGMainDisplayID()).size.width / ${w}, at = { x: ${mid(xs)} * k, y: ${mid(ys)} * k };
-    for (const t of [5, 1, 2]) { $.CGEventPost(0, $.CGEventCreateMouseEvent($(), t, at, 0)); delay(0.15); }`], { timeout: 30000 });
-  await sleep(700);
+  await clickAt(mid(xs) / w, mid(ys) / h);
 };
 
 execFileSync('/usr/bin/defaults', ['write', 'si.flisk.control', 'firstRunDone', '-bool', 'true']);
@@ -35,17 +41,70 @@ process.on('exit', () => app.kill()); await sleep(4000);
 // TextEdit is opened with a file and read through the session: macOS asks a person before a script may control TextEdit itself.
 writeFileSync(join(out, 'note.txt'), 'Note\n');
 execFileSync('/usr/bin/open', ['-a', 'TextEdit', join(out, 'note.txt')]); await sleep(4000); shot('0-start');
-inApp('click menu bar item 1 of menu bar (count of menu bars)'); await sleep(700); shot('1-menu');
-inApp('click menu item "Let someone control this Mac..." of menu 1 of menu bar item 1 of menu bar (count of menu bars)'); await sleep(5000); shot('2-code');
-await press('Copy code');
-const code = execFileSync('/usr/bin/pbpaste', { encoding: 'utf8' }).match(/FC-[0-9A-Z-]{35}/)?.[0];
-must(code, 'the window gives a code');
-const hello = run('connect', code, '--name', 'Claude (test)'); await sleep(4000); shot('3-allow');
-await press('Allow');
-const h = await Promise.race([hello, sleep(20000).then(() => ({ code: 1, t: 'no answer in 20 seconds' }))]); must(h.code === 0, 'the helper is in', h.t); console.log(h.t); shot('4-bar');
+const menu = (item) => { inApp('click menu bar item 1 of menu bar (count of menu bars)'); execFileSync('/bin/sleep', ['0.7']); inApp(`click menu item "${item}" of menu 1 of menu bar item 1 of menu bar (count of menu bars)`); };
+/// Runs a step of the helper. When the Mac asks the person first, the green button is pressed. Says if it asked.
+const step = async (...a) => {
+  let r; const going = run(...a).then((x) => (r = x));
+  for (let i = 0; i < 24 && !r; i++) await sleep(250);
+  const asked = !r; if (asked) { shot('asked-' + a[0]); await press(`yes to ${a[0]}`); }
+  await Promise.race([going, sleep(20000)]);
+  return { ...(r ?? { code: 1, t: 'no answer in 20 seconds' }), asked };
+};
+const connect = async (pictures) => {
+  menu('Let someone control this Mac...'); await sleep(5000); shot('2-code');
+  await press('Copy code');
+  const code = execFileSync('/usr/bin/pbpaste', { encoding: 'utf8' }).match(/FC-[0-9A-Z-]{35}/)?.[0];
+  must(code, 'the window gives a code');
+  const hello = run('connect', code, '--name', 'Claude (test)'); await sleep(4000);
+  if (pictures) await clickAt(766 / 1920, 190 / 1080);   // the box before "Also send pictures"
+  shot('3-allow' + (pictures ? '-pictures' : '')); await press('Allow');
+  const h = await Promise.race([hello, sleep(20000).then(() => ({ code: 1, t: 'no answer in 20 seconds' }))]);
+  must(h.code === 0, 'the helper is in', h.t); return h;
+};
+
+// What the AI gets: the text is on this Mac, in a window of its own.
+menu('Show what the AI gets'); await sleep(3000); shot('1-what-the-ai-gets');
+const told = inApp('set t to ""\nrepeat with e in (entire contents of window 1)\ntry\nset t to t & (value of e as text) & "\\n"\nend try\nend repeat\nreturn t');
+must(told.includes('App: TextEdit') && told.includes('note.txt'), 'the person sees what the AI would get', told);
+inApp('click button 1 of window 1'); execFileSync('/usr/bin/open', ['-a', 'TextEdit']); await sleep(1000);
+
+const h = await connect(false); console.log(h.t); shot('4-bar');
 const field = h.t.match(/^ *(\d+) field/m)?.[1];
 const typed = await run('type', 'Hello from far away', ...(field ? ['--into', field] : []));
 must(typed.code === 0 && typed.t.includes('Hello from far away'), 'typing arrives in TextEdit', typed.t); shot('5-typed');
+const no = await run('picture', join(out, 'no.jpg')); must(no.code !== 0 && /did not allow pictures/.test(no.t), 'no picture without permission', no.t);
+
+const file = join(out, `sent-${Date.now()}.txt`); writeFileSync(file, 'A file from far away\n');
+const put = await step('put', file);
+must(put.asked, 'a file is asked about first', put.t);
+must(put.code === 0 && readFileSync(join(homedir(), 'Downloads', basename(file)), 'utf8') === 'A file from far away\n', 'the file is in Downloads', put.t);
+
+let pressed = 0;
+const web = createServer((q, s) => { if (q.url === '/hit') pressed++; s.writeHead(200, { 'content-type': 'text/html' }).end('<title>Far page</title><h1>Far page</h1><button onclick="fetch(\'/hit\');this.textContent=\'Thanks\'">Say hello</button><p style="height:4000px">long</p><p>The end</p>'); }).listen(18932);
+await step('url', 'http://localhost:18932/a'); await sleep(5000);
+let page = await run('look'); if (!/Say hello/.test(page.t)) { await sleep(4000); page = await run('look'); }
+shot('6-page');
+const button = page.t.match(/^ *(\d+) button "Say hello"/m)?.[1]; must(button, 'the address opens and its page is read', page.t);
+const clicked = await step('click', button); await sleep(500);
+must(pressed === 1, 'a click from far away lands once', `${pressed} ${clicked.t}`);
+must((await step('scroll', 'down')).code === 0, 'scrolling works'); must((await step('press', 'escape')).code === 0, 'a key works');
+web.close();
+
+// Two Finder tabs: the one behind says what else is open, so its name must not leave the Mac.
+const secret = join(out, 'Zebra taxes'); mkdirSync(secret, { recursive: true });
+execFileSync('/usr/bin/open', ['-a', 'Finder', secret]); await sleep(3000);
+const newTab = await step('press', 'cmd+t'); await sleep(2000); shot('7-finder-tabs');
+const finder = await run('look');
+must(/^Finder \|/m.test(finder.t) && !finder.t.includes('Zebra'), 'the name of another Finder tab stays on the Mac', newTab.t + finder.t);
+menu('Show what the AI gets'); await sleep(2500); shot('8-finder-text');
+
 await press('Stop'); await sleep(1500);
-const after = await run('type', 'too late'); must(after.code !== 0, 'nothing works after Stop', after.t); console.log(after.t); shot('6-after');
+const after = await run('type', 'too late'); must(after.code !== 0, 'nothing works after Stop', after.t); console.log(after.t); shot('9-after');
+
+execFileSync('/usr/bin/open', ['-a', 'TextEdit']); await sleep(1500);
+await connect(true);
+const jpg = join(out, 'far.jpg'), picture = await run('picture', jpg);
+must(picture.code === 0 && existsSync(jpg) && readFileSync(jpg).length > 5000, 'a picture arrives when it is allowed', picture.t);
+must((await run('stop')).code === 0, 'the helper can end the session');
+console.log('app test passed');
 process.exit(0);

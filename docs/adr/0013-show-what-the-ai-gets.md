@@ -1,6 +1,6 @@
 # 0013. The person can see exactly what the AI gets
 
-Status: proposed, 2026-12-25
+Status: accepted by the owner, 2026-12-25
 
 ## Context
 

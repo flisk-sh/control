@@ -41,6 +41,19 @@ func browserTests() async {
     for b in ["com.google.Chrome", "com.apple.Safari", "company.thebrowser.dia", "org.mozilla.firefox"] { expect(isBrowser(b), b) }
     for b in ["com.apple.mail", "com.apple.finder", ""] { expect(!isBrowser(b), b) }
   }
+  await test("only browsers with a test are read around the page, and joined windows keep their names here") {
+    expect(isTestedBrowser("com.google.Chrome") && isTestedBrowser("com.apple.Safari"))
+    for b in ["company.thebrowser.dia", "com.google.Chrome.canary", "org.mozilla.firefox", ""] { expect(!isTestedBrowser(b), b) }
+    expect(areWindowTabs(["Taxes", "Downloads"], window: "Downloads"))
+    for w in ["Settings", ""] { expect(!areWindowTabs(["General", "Advanced"], window: w), w) }
+    expect(!areWindowTabs(["Downloads"], window: "Downloads"))
+  }
+  await test("a browser whose page is not there yet: the AI is not asked, a simple command still works") {
+    let s = Screen(app: "Google Chrome", bundleID: "com.google.Chrome", window: "Page", elements: [], ready: false)
+    let r = Rig(s); await r.go("find my invoice")
+    equal(r.saw.count, 0); equal(r.ran, []); expect(r.end.contains("not ready yet"), r.end)
+    let i = Rig(s); await i.go("press escape"); equal(i.ran, [.press("escape")])
+  }
   await test("page addresses leave out the query, and a browser's own panels are no page") {
     equal(pageAddress("https://Dash.Cloudflare.com/x?token=1#y"), "https://dash.cloudflare.com/x"); equal(pageAddress("https://a.test"), "https://a.test/")
     for u in ["chrome://settings", "about:blank", "", "file:///etc"] { equal(pageAddress(u), nil) }

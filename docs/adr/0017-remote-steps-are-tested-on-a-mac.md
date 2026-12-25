@@ -1,6 +1,6 @@
 # 0017. Every remote step is tested on a real Mac
 
-Status: proposed, 2026-12-25
+Status: accepted by the owner, 2026-12-25
 
 ## Context
 
@@ -8,7 +8,7 @@ A test on GitHub's Mac opens a real session, presses Allow, types into TextEdit 
 
 ## Decision
 
-The same test also clicks a button in a web page, opens an address, puts a file in Downloads, scrolls, presses a key, and asks for a picture with and without permission. It also checks that a risky step waits for the person's answer. It runs on every change to the Mac app, on GitHub's Intel Macs.
+The same test also clicks a button in a web page, opens an address, puts a file in Downloads, scrolls, presses a key, and asks for a picture with and without permission. It also checks that a file is saved only after the person says yes. It runs on every change to the Mac app, on GitHub's Intel Macs.
 
 ## Consequences
 

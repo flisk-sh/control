@@ -22,8 +22,9 @@ public struct Screen: Sendable, Equatable {
   public let window: String
   public let elements: [Element]
   public let page: String       // address of the web page in front, without its query; "" outside a browser. Never sent to the AI
-  public init(app: String, bundleID: String, window: String, elements: [Element], page: String = "") {
-    self.app = app; self.bundleID = bundleID; self.window = window; self.elements = elements; self.page = page
+  public let ready: Bool        // false: a browser has just started and its page could not be read yet
+  public init(app: String, bundleID: String, window: String, elements: [Element], page: String = "", ready: Bool = true) {
+    self.app = app; self.bundleID = bundleID; self.window = window; self.elements = elements; self.page = page; self.ready = ready
   }
   public func element(_ id: Int) -> Element? { elements.first { $0.id == id } }
 }

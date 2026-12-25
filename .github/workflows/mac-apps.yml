@@ -4,7 +4,7 @@ name: Mac apps
 on:
   workflow_dispatch:
   pull_request:
-    paths: ["Sources/**", "scripts/browser-test.mjs", "scripts/app-test.mjs", ".github/workflows/mac-apps.yml"]
+    paths: ["Sources/**", "scripts/browser-test.mjs", "scripts/app-test.mjs", "scripts/signing.sh", "scripts/bundle.sh", ".github/workflows/mac-apps.yml"]
 permissions:
   contents: read
 concurrency:
@@ -25,8 +25,12 @@ jobs:
           node-version: 24
           package-manager-cache: false
       - run: bash scripts/compile.sh
+      - name: One certificate, one app
+        timeout-minutes: 3
+        run: bash scripts/signing.sh test
       - name: Own windows
-        timeout-minutes: 4
+        if: success() || failure()
+        timeout-minutes: 8
         run: bash scripts/bundle.sh && node scripts/app-test.mjs
       - name: Chrome
         if: success() || failure()
