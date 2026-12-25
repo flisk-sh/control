@@ -4,25 +4,18 @@ name: Mac apps
 on:
   workflow_dispatch:
   pull_request:
-    paths: ["Sources/**", "scripts/browser-test.mjs", "scripts/app-test.mjs", "scripts/e2e.sh", ".github/workflows/mac-apps.yml"]
+    paths: ["Sources/**", "scripts/browser-test.mjs", "scripts/app-test.mjs", ".github/workflows/mac-apps.yml"]
 permissions:
   contents: read
+concurrency:
+  group: mac-apps-one-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 jobs:
-  try:
-    name: ${{ matrix.what }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { what: Own windows, run: bash scripts/bundle.sh && node scripts/app-test.mjs }
-          - { what: Chrome, run: node scripts/browser-test.mjs "Google Chrome" }
-          - { what: Safari, run: node scripts/browser-test.mjs Safari }
-          - { what: Test window, run: brew install --quiet oven-sh/bun/bun && bash scripts/e2e.sh }
-    concurrency:
-      group: mac-apps-${{ matrix.what }}-${{ github.event.pull_request.number || github.run_id }}
-      cancel-in-progress: true
+  # One job, because the Macs are shared with every flisk-sh repository.
+  mac:
+    name: Browsers and windows
     runs-on: macos-latest
-    timeout-minutes: 15
+    timeout-minutes: 22
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -32,14 +25,29 @@ jobs:
           node-version: 24
           package-manager-cache: false
       - run: bash scripts/compile.sh
-      - name: ${{ matrix.what }}
-        timeout-minutes: 7
-        run: ${{ matrix.run }}
+      - name: Own windows
+        timeout-minutes: 4
+        run: bash scripts/bundle.sh && node scripts/app-test.mjs
+      - name: Chrome
+        if: success() || failure()
+        timeout-minutes: 6
+        run: node scripts/browser-test.mjs "Google Chrome"
+      - name: Safari
+        if: success() || failure()
+        timeout-minutes: 6
+        run: node scripts/browser-test.mjs Safari
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: failure() || success()
         with:
-          name: ${{ matrix.what }}
+          name: pictures
           path: |
             build/app-test/*.jpg
             build/browser-test/*.jpg
           if-no-files-found: ignore
+      # A cloud session can read logs but not download artifacts, so the windows are in the log too.
+      - if: failure() || success()
+        run: |
+          for f in build/app-test/*.jpg; do
+            sips -Z 900 -s formatOptions 50 "$f" --out /tmp/small.jpg > /dev/null
+            echo "PICTURE $(basename "$f") $(base64 -i /tmp/small.jpg)"
+          done

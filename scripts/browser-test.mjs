@@ -54,7 +54,7 @@ for (const app of process.argv.length > 2 ? process.argv.slice(2) : ['Google Chr
   await say('click nothing at all here', '--dry-run');                     // wakes the list of controls once
   shot(app.replace(' ', '-'));
 
-  fresh(); let r = await say('please press the counter for me');
+  fresh(); let r = await say('make the number on this page one higher');
   check(`${app}: the AI saw the page`, prompts[0]?.includes('Counter'), r.t);
   check(`${app}: the AI saw no other tab`, prompts.length > 0 && !prompts.join().includes('Zebra'), prompts[0]);
   check(`${app}: a click planned by the AI lands once`, hits.join() === 'counter', r.t + hits);
@@ -66,14 +66,14 @@ for (const app of process.argv.length > 2 ? process.argv.slice(2) : ['Google Chr
   fresh(); r = await say('click slow');
   check(`${app}: a slow page counts as changed`, hits.join() === 'slow' && !/no change/.test(r.t), r.t + hits);
 
-  fresh(); r = await say('please press the counter for me', '--site', 'localhost');
+  fresh(); r = await say('make the number on this page one higher', '--site', 'localhost');
   check(`${app}: --site acts on its page`, hits.join() === 'counter', r.t + hits);
   fresh(); delay = 6000;
-  const going = say('please press the counter for me');
+  const going = say('make the number on this page one higher');
   for (let i = 0; i < 40 && !prompts.length; i++) await sleep(250);
   await show(B, 0); r = await going;
   check(`${app}: another tab while it thinks stops the click`, prompts.length > 0 && hits.length === 0, r.t + hits);
-  fresh(); await sleep(1500); r = await say('please press the counter for me', '--site', 'localhost');
+  fresh(); await sleep(1500); r = await say('make the number on this page one higher', '--site', 'localhost');
   check(`${app}: --site refuses another page and tells the AI nothing`, r.code !== 0 && hits.length + prompts.length === 0, r.t + hits + prompts);
 }
 server.close();
