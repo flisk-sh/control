@@ -104,6 +104,13 @@ func remoteTests() async {
     _ = try await c.call("hello"); _ = try await c.call("look")
     equal(try await c.call("click", id: 1, seen: 1)?.ok, false); expect(c.mac.ran.isEmpty)
   }
+  await test("remote: other tabs are not told and cannot be clicked") {
+    let tab = Element(id: 5, role: "tab", label: "My bank", local: true)
+    let c = Caller(Desk(Screen(app: page.app, bundleID: page.bundleID, window: page.window, elements: page.elements + [tab]), free))
+    let h = try await c.call("hello")
+    equal(h?.screen?.items.map(\.id), [1, 2, 3, 4])
+    equal(try await c.call("click", id: 5, seen: 1)?.ok, false); expect(c.mac.ran.isEmpty)
+  }
   await test("remote: a repeated, old or wrongly sealed request gets no answer") {
     let c = Caller(Desk(page, free))
     _ = try await c.call("hello")

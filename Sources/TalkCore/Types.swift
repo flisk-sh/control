@@ -9,8 +9,9 @@ public struct Element: Sendable, Equatable {
   public let value: String      // at most 60 characters, "" when empty; "(hidden)" for a secure field
   public let secure: Bool
   public let focused: Bool
-  public init(id: Int, role: String, label: String, value: String = "", secure: Bool = false, focused: Bool = false) {
-    self.id = id; self.role = role; self.label = label; self.value = value; self.secure = secure; self.focused = focused
+  public let local: Bool        // stays on this Mac: the person can click it by name, the AI is never told about it
+  public init(id: Int, role: String, label: String, value: String = "", secure: Bool = false, focused: Bool = false, local: Bool = false) {
+    self.id = id; self.role = role; self.label = label; self.value = value; self.secure = secure; self.focused = focused; self.local = local
   }
 }
 
@@ -20,8 +21,9 @@ public struct Screen: Sendable, Equatable {
   public let bundleID: String
   public let window: String
   public let elements: [Element]
-  public init(app: String, bundleID: String, window: String, elements: [Element]) {
-    self.app = app; self.bundleID = bundleID; self.window = window; self.elements = elements
+  public let page: String       // address of the web page in front, without its query; "" outside a browser. Never sent to the AI
+  public init(app: String, bundleID: String, window: String, elements: [Element], page: String = "") {
+    self.app = app; self.bundleID = bundleID; self.window = window; self.elements = elements; self.page = page
   }
   public func element(_ id: Int) -> Element? { elements.first { $0.id == id } }
 }

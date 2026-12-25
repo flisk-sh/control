@@ -25,7 +25,7 @@ Try it without the menu-bar app:
     scripts/compile.sh
     build/bin/FliskControl --say "open Notes" --dry-run
 
-The app that `bundle.sh` builds does not take these flags. Flags: `--target-pid N`, `--dry-run`, `--base-url URL`, `--model M`, `--key-file PATH`. It prints one line per step and asks y/n on stdin before anything risky. Exit code 0 means finished, 1 failed, 2 stopped or declined.
+The app that `bundle.sh` builds does not take these flags. `--site dash.cloudflare.com` makes it act only while that site is in front, and send no other page to the AI. Other flags: `--target-pid N`, `--dry-run`, `--base-url URL`, `--model M`, `--key-file PATH`. It prints one line per step and asks y/n on stdin before anything risky. Exit code 0 means finished, 1 failed, 2 stopped or declined.
 
 ## First run
 
@@ -56,7 +56,7 @@ Messages are sealed with the code, so the relay on control.flisk.si cannot read 
 
 ## What leaves this Mac
 
-When you talk, the sound of your words goes to Flisk, where a speech model turns it into text. Flisk does not keep the sound. Silence is not sent, and typing sends no sound. No picture of your screen is taken, unless you allow pictures in a remote session. When a request needs the AI, Flisk Control sends your words and the names and text of the controls in the front window to the AI in use: Flisk's free AI, unless you pick another. The free Flisk AI can include outside free model providers, so do not use it with private windows open. Fields that macOS marks as password fields are never read. Fields named like a password, code or card are hidden too, and terminals, settings and password managers are read by control names only.
+When you talk, the sound of your words goes to Flisk, where a speech model turns it into text. Flisk does not keep the sound. Silence is not sent, and typing sends no sound. No picture of your screen is taken, unless you allow pictures in a remote session. When a request needs the AI, Flisk Control sends your words and the names and text of the controls in the front window to the AI in use: Flisk's free AI, unless you pick another. The free Flisk AI can include outside free model providers, so do not use it with private windows open. In a browser that means the page in front. The names of your other tabs, bookmarks and history stay on this Mac; you can still say "click" and a tab's name. Fields that macOS marks as password fields are never read. Fields named like a password, code or card are hidden too, and terminals, settings and password managers are read by control names only.
 
 Keys are saved in `~/.flisk-control/key` (Flisk) and `~/.flisk-control/claude-key` (Claude), and `~/.flisk-control/<service>-key` for the others. The folder is 0700 and the files are 0600. A key is only sent to the provider it belongs to. Ollama needs no key. "Claude, signed in on this Mac" runs your own Claude Code with no tools and none of your settings, only to plan the steps. It never reads your sign-in, and requests count towards your plan.
 
@@ -75,5 +75,6 @@ Keys are saved in `~/.flisk-control/key` (Flisk) and `~/.flisk-control/claude-ke
 - The app is for macOS only. For a Linux computer with no monitor there is an early command-line version: [scripts/linux](scripts/linux/README.md).
 - Not signed by Apple. The first open needs a step: open the app, then System Settings, Privacy and Security, Open Anyway.
 - Hearing needs the internet. Words take about one to three seconds after you stop talking, sometimes more.
-- It does not ask before following a link or switching a tab or checkbox, unless the name sounds risky.
+- It does not ask before following a link or switching a tab or checkbox, unless the name sounds risky or is not the name you said.
+- "I see no change on the screen" can also follow a click that worked but shows nothing, such as Copy.
 - Early: the panel, its questions, typing and clicking are tested against a small test window. Real voice and real AI models still need testing by people.

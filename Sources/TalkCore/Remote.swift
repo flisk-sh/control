@@ -176,7 +176,7 @@ public actor RemoteDesk {
 
   /// Item numbers belong to one list. With another list on the Mac the same number can be another button.
   private func item(_ ask: RemoteAsk) throws -> Int {
-    guard let id = ask.id, screen != nil, ask.seen == looks else { throw TalkError("The list has changed. Look again.") }
+    guard let id = ask.id, let now = screen, ask.seen == looks, now.element(id)?.local != true else { throw TalkError("The list has changed. Look again.") }
     return id
   }
 
@@ -220,7 +220,8 @@ public actor RemoteDesk {
     }
     try check()
     screen = s; looks += 1
-    return RemoteReply(ok: true, text: text, screen: .init(look: looks, app: s.app, window: s.window, items: s.elements.map {
+    // The names of other tabs and bookmarks stay on this Mac, as they do for the planning AI.
+    return RemoteReply(ok: true, text: text, screen: .init(look: looks, app: s.app, window: s.window, items: s.elements.filter { !$0.local }.map {
       .init(id: $0.id, role: $0.role, label: $0.label, value: $0.secure ? "(hidden)" : $0.value, secure: $0.secure, focused: $0.focused)
     }))
   }

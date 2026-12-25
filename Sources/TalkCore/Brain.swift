@@ -68,7 +68,7 @@ public func renderScreen(_ screen: Screen) -> String {
   let window = tidy(screen.window, 80)
   if !window.isEmpty { head += "Window: " + window + "\n" }
   let passive: Set<String> = ["text", "row", "image", "group"]
-  let order = screen.elements.indices.sorted { a, b in
+  let order = screen.elements.indices.filter { !screen.elements[$0].local }.sorted { a, b in
     func rank(_ e: Element) -> Int { e.focused ? 0 : (passive.contains(e.role) ? 2 : 1) }
     let (ra, rb) = (rank(screen.elements[a]), rank(screen.elements[b]))
     return ra != rb ? ra < rb : a < b
@@ -83,8 +83,9 @@ public func renderScreen(_ screen: Screen) -> String {
   }
   var out = head
   for i in chosen.sorted() { out += line(screen.elements[i]) + "\n" }
-  let hidden = screen.elements.count - chosen.count
+  let hidden = order.count - chosen.count
   if hidden > 0 { out += "(\(hidden) more not shown)\n" }
+  if order.count < screen.elements.count { out += "(other tabs and bookmarks are private; the person can say: click and the name)\n" }
   return out
 }
 
