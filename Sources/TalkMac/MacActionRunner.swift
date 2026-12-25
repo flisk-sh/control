@@ -28,13 +28,14 @@ public final class MacActionRunner: ActionRunner, @unchecked Sendable {
     }
   }
 
-  /// The app is still the one that was read.
+  /// The app, its window and its web page are still the ones that were read.
   private func appPID(_ screen: Screen) throws -> pid_t {
     try ensureAllowed()
     let app = try reader.currentApp()
     guard app.processIdentifier == reader.readPID, app.bundleIdentifier ?? "" == screen.bundleID else {
       throw TalkError("The front app changed. Look again.")
     }
+    guard reader.stillInFront(app) else { throw TalkError("Another window or page is in front now. Look again.") }
     return app.processIdentifier
   }
 
@@ -63,7 +64,7 @@ public final class MacActionRunner: ActionRunner, @unchecked Sendable {
       if r == .success || r == .cannotComplete { return }
     }
     if t.info.role == "field", AX.set(t.el, "AXFocused", kCFBooleanTrue) { return }
-    guard let f = AX.frame(t.el), f.width > 0, f.height > 0 else { throw TalkError("I cannot click \"\(t.info.label)\".") }
+    guard let f = AX.frame(t.el), f.width > 0, f.height > 0 else { throw TalkError(t.info.local ? "I cannot click that." : "I cannot click \"\(t.info.label)\".") }
     clickAt(CGPoint(x: f.midX, y: f.midY), pid: t.pid)
   }
 

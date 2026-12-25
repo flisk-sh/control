@@ -10,6 +10,8 @@ public final class AXScreenReader: ScreenReader, @unchecked Sendable {
   private var entries: [Int: Entry] = [:]
   private var lastPID: pid_t = 0
   private var lastWindow: CGRect?
+  private var lastWindowEl: AXUIElement?
+  private var lastPage = ""
   private var lastOther: pid_t?          // the last front app that was not us
 
   // The app makes a new reader for each request, so what was already asked of an app is kept for the whole process.
@@ -41,6 +43,43 @@ public final class AXScreenReader: ScreenReader, @unchecked Sendable {
   var readPID: pid_t { lock.lock(); defer { lock.unlock() }; return lastPID }
   var windowFrame: CGRect? { lock.lock(); defer { lock.unlock() }; return lastWindow }
 
+  /// The window and the web page that were read are still the ones in front. Checked right before every click and key.
+  func stillInFront(_ app: NSRunningApplication) -> Bool {
+    lock.lock(); let was = lastWindowEl, page = lastPage; lock.unlock()
+    let appEl = AXUIElementCreateApplication(app.processIdentifier)
+    AXUIElementSetMessagingTimeout(appEl, 0.25)
+    guard let was, let now = Self.frontWindow(appEl), CFEqual(was, now) else { return false }
+    return !isBrowser(app.bundleIdentifier ?? "") || Self.page(in: now) == page
+  }
+
+  private static func frontWindow(_ appEl: AXUIElement) -> AXUIElement? {
+    AX.element(appEl, "AXFocusedWindow") ?? AX.element(appEl, "AXMainWindow") ?? (AX.copy(appEl, "AXWindows") as? [AXUIElement])?.first
+  }
+
+  /// The address of the page a browser window shows, or "" when there is none. Looks around the page, never into it.
+  private static func page(in win: AXUIElement) -> String {
+    let clip = AX.frame(win), end = Date().addingTimeInterval(0.6)
+    var stack = [win], seen = 0
+    while let el = stack.popLast(), seen < 600, Date() < end {
+      seen += 1
+      AXUIElementSetMessagingTimeout(el, 0.25)
+      let v = AX.batch(el, ["AXRole", "AXPosition", "AXSize", "AXChildren", "AXVisibleChildren"])
+      if let clip, let p = AX.point(v[1]), let s = AX.size(v[2]), s.width > 0, s.height > 0, !CGRect(origin: p, size: s).intersects(clip) { continue }
+      if (v[0] as? String) == "AXWebArea" {
+        if let a = webAddress(el) { return a }
+        continue
+      }
+      let kids = ((v[4] as? [AXUIElement]).flatMap { $0.isEmpty ? nil : $0 }) ?? (v[3] as? [AXUIElement]) ?? []
+      stack.append(contentsOf: kids.reversed())
+    }
+    return ""
+  }
+
+  private static func webAddress(_ el: AXUIElement) -> String? {
+    guard let v = AX.copy(el, "AXURL") else { return nil }
+    return ((v as? URL)?.absoluteString ?? (v as? String)).flatMap(pageAddress)
+  }
+
   /// The app we act on: the target, else the front app, never ourselves.
   func currentApp() throws -> NSRunningApplication {
     if let t = targetPID {
@@ -64,7 +103,7 @@ public final class AXScreenReader: ScreenReader, @unchecked Sendable {
                               "AXTitleUIElement", "AXSelected"]
   private static let maxNodes = 1500, maxActionable = 120, maxTexts = 12, budget = 1.2
 
-  private struct Draft { var el: AXUIElement; var role: String; var label: String; var value: String; var secure: Bool; var focused: Bool; var text: Bool }
+  private struct Draft { var el: AXUIElement; var role: String; var label: String; var value: String; var secure: Bool; var focused: Bool; var text: Bool; var around = false; var otherPage = false }
 
   private func readNow() throws -> Screen {
     guard AXIsProcessTrusted() else {
@@ -76,8 +115,7 @@ public final class AXScreenReader: ScreenReader, @unchecked Sendable {
     AXUIElementSetMessagingTimeout(appEl, 0.25)
     wakeUp(appEl, pid)
 
-    guard let win = AX.element(appEl, "AXFocusedWindow") ?? AX.element(appEl, "AXMainWindow")
-            ?? (AX.copy(appEl, "AXWindows") as? [AXUIElement])?.first else {
+    guard let win = Self.frontWindow(appEl) else {
       throw TalkError("\(app.localizedName ?? "The app") has no open window.")
     }
     AXUIElementSetMessagingTimeout(win, 0.25)
@@ -86,13 +124,15 @@ public final class AXScreenReader: ScreenReader, @unchecked Sendable {
 
     let windowTitle = Self.clean(AX.string(win, "AXTitle") ?? "")
     let quiet = isCarefulApp(app.bundleIdentifier ?? "")          // terminals, settings, password managers: no values, no captions
+    let browser = isBrowser(app.bundleIdentifier ?? "")           // around the page are other tabs and bookmarks: kept on this Mac
     var drafts: [Draft] = []
     var visited = 0
     var counts = (actionable: 0, texts: 0)
+    var front: AXUIElement?                                       // the first page: a second one beside it (split view, side panel) is not told
 
     func walk(_ root: AXUIElement, clip: CGRect?) {
-      var stack: [(AXUIElement, Int?)] = [(root, nil)]
-      while let (el, owner) = stack.popLast() {
+      var stack: [(AXUIElement, Int?, Bool, Bool)] = [(root, nil, browser, false)]
+      while let (el, owner, outside, wasOther) = stack.popLast() {
         if visited >= Self.maxNodes || Date() > deadline { return }
         visited += 1
         AXUIElementSetMessagingTimeout(el, 0.25)
@@ -104,6 +144,10 @@ public final class AXScreenReader: ScreenReader, @unchecked Sendable {
         let short = Self.shortRole(role, sub)
         let secure = sub == "AXSecureTextField"
         var label = Self.clean([v[2], v[3], v[4], v[5]].compactMap { $0 as? String }.first { !Self.clean($0).isEmpty } ?? "")
+        var around = outside, other = wasOther
+        if outside, !wasOther, role == "AXWebArea", Self.webAddress(el) != nil {
+          if front == nil { front = el; around = false } else { other = true }
+        }
         let isText = short == "text"
         var childOwner = owner
 
@@ -113,7 +157,7 @@ public final class AXScreenReader: ScreenReader, @unchecked Sendable {
           if !words.isEmpty, words != windowTitle {
             if let o = owner {                                     // inside a control: its words are the label
               if o >= 0, drafts[o].label.isEmpty { drafts[o].label = words }
-            } else if !quiet && counts.texts < Self.maxTexts {
+            } else if !quiet && !around && counts.texts < Self.maxTexts {
               counts.texts += 1
               drafts.append(Draft(el: el, role: "text", label: words, value: "", secure: false, focused: false, text: true))
             }
@@ -131,7 +175,7 @@ public final class AXScreenReader: ScreenReader, @unchecked Sendable {
             if enabled {
               counts.actionable += 1
               drafts.append(Draft(el: el, role: kind, label: label, value: value, secure: secure,
-                                  focused: (v[7] as? Bool) ?? false, text: false))
+                                  focused: (v[7] as? Bool) ?? false, text: false, around: around, otherPage: other))
               childOwner = kind == "field" ? nil : (label.isEmpty ? drafts.count - 1 : -1)
             }
           }
@@ -139,7 +183,7 @@ public final class AXScreenReader: ScreenReader, @unchecked Sendable {
         // A secret field's own children can hold the text that was typed into it.
         if secure || (short == "field" && Self.looksSecret(label)) { continue }
         let kids = ((v[11] as? [AXUIElement]).flatMap { $0.isEmpty ? nil : $0 }) ?? (v[10] as? [AXUIElement]) ?? []
-        for k in kids.reversed() { stack.append((k, childOwner)) }
+        for k in kids.reversed() { stack.append((k, childOwner, around, other)) }
       }
     }
 
@@ -159,7 +203,7 @@ public final class AXScreenReader: ScreenReader, @unchecked Sendable {
       var before = -1
       while Date().timeIntervalSince(start) < 2.5 {
         Thread.sleep(forTimeInterval: 0.2)
-        drafts.removeAll(); visited = 0; counts = (0, 0); deadline = Date().addingTimeInterval(Self.budget); pass()
+        drafts.removeAll(); visited = 0; front = nil; counts = (0, 0); deadline = Date().addingTimeInterval(Self.budget); pass()
         if counts.actionable >= 3, drafts.count == before, Date().timeIntervalSince(start) > 0.8 { break }
         before = drafts.count
       }
@@ -185,12 +229,14 @@ public final class AXScreenReader: ScreenReader, @unchecked Sendable {
     let named = Set(drafts.filter { !$0.text }.map(\.label))       // a caption that only repeats a control's name adds nothing
     for d in drafts where !(d.text && named.contains(d.label)) && !(d.label.isEmpty && d.role != "field" && d.role != "checkbox") {
       let id = elements.count + 1
-      elements.append(Element(id: id, role: d.role, label: d.label, value: d.value, secure: d.secure, focused: d.focused))
+      elements.append(Element(id: id, role: d.role, label: d.label, value: d.value, secure: d.secure, focused: d.focused,
+                              local: d.otherPage || (d.around && staysLocal(role: d.role, label: d.label))))
       map[id] = Entry(el: d.el, role: d.role)
     }
-    lock.lock(); entries = map; lastPID = pid; lastWindow = winFrame; lock.unlock()
+    let page = browser ? Self.page(in: win) : ""                  // last: Chromium shows its page only after the first look
+    lock.lock(); entries = map; lastPID = pid; lastWindow = winFrame; lastWindowEl = win; lastPage = page; lock.unlock()
     return Screen(app: app.localizedName ?? "App", bundleID: app.bundleIdentifier ?? "",
-                  window: windowTitle, elements: elements)
+                  window: windowTitle, elements: elements, page: page)
   }
 
   /// Chromium and Electron build their tree only when asked.
