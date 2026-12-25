@@ -24,6 +24,12 @@ jobs:
           persist-credentials: false
       - run: bash scripts/check.sh
       - run: bash scripts/compile.sh
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      # A remote session between the real Mac program, the relay and the command that Claude uses (docs/adr).
+      - run: node scripts/remote-test.mjs "$PWD/build/bin/FliskControl"
       # scripts/e2e.sh clicks in a real window and needs the Accessibility permission, so it runs on a person's Mac only.
 
   linux:
@@ -36,3 +42,17 @@ jobs:
           persist-credentials: false
       # A real program on a screen with no monitor, driven by the names of its buttons (scripts/linux/README.md).
       - run: sh scripts/linux/test.sh
+
+  relay:
+    name: Relay for remote sessions
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: node scripts/remote-test.mjs
