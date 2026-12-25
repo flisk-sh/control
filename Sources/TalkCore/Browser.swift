@@ -11,6 +11,18 @@ public func isBrowser(_ bundleID: String) -> Bool {
   return browserIDs.contains { b.hasPrefix($0) }
 }
 
+/// Browsers in which a test proves that no other tab's name leaves the Mac. In all others the AI gets only the page (docs/adr/0013).
+public func isTestedBrowser(_ bundleID: String) -> Bool { ["com.apple.safari", "com.google.chrome"].contains(bundleID.lowercased()) }
+
+/// Tabs that are windows joined together, as in Finder: the one in front has the window's name. The others say what else is
+/// open, so they stay on this Mac. Tabs that are parts of one window, such as "General" in settings, are told.
+public func areWindowTabs(_ tabs: [String], window: String) -> Bool { !window.isEmpty && tabs.count > 1 && tabs.contains(window) }
+
+/// Chrome adds a tab's memory to its name. That number changes all the time, so the same tab would look like another one.
+public func tabName(_ label: String) -> String {
+  label.replacingOccurrences(of: #" - Memory usage - [0-9.,]+ [KMGT]?B$"#, with: "", options: .regularExpression)
+}
+
 private let ownWords: Set<String> = Set("""
   back forward reload refresh stop home new tab tabs window search address and bar close minimize zoom full screen enter exit
   bookmark bookmarks this page show hide side sidebar panel menu more options downloads history extensions profile settings

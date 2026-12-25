@@ -87,6 +87,7 @@ public actor TalkLoop {
       if Task.isCancelled { return .stopped }
       guard st.brainCalls < Self.maxBrainCalls else { return .failed(Self.tooMany) }
       if let no = wrongPage(screen) { return .failed(no) }   // before the AI sees it
+      if !screen.ready { return .failed("\(screen.app) has just started and its page is not ready yet. Say it again in a moment.") }
       st.brainCalls += 1
       onEvent(.thinking)
       let actions: [Action]

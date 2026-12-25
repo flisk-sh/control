@@ -1,43 +1,96 @@
-# Builds the Mac app and attaches it to a GitHub release, so control.flisk.si/install.sh and /download/mac
-# (releases/latest/download/Flisk-Control-macOS.zip) serve the newest app. Runs only when someone pushes a v* tag.
+# Builds the Mac app and publishes it, so control.flisk.si/install.sh and /download/mac
+# (releases/latest/download/Flisk-Control-macOS.zip) serve the newest app. Starts when VERSION changes on main and then
+# waits for the owner's approval in the "release" environment (docs/adr/0015). Notes come from docs/releases/<version>.md.
 name: Release | Mac app
 
 on:
   push:
-    tags: ["v*"]
+    branches: [main]
+    paths: [VERSION]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
+  release-plan:
+    name: release-plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      go: ${{ steps.plan.outputs.go }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - id: plan
+        run: |
+          [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::releases come from main only"; exit 1; }
+          version="$(tr -d '[:space:]' < VERSION)"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::VERSION holds no version number"; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if gh api "repos/$GITHUB_REPOSITORY/releases/tags/v$version" > /dev/null 2>&1; then
+            echo "Version $version is already public. Nothing to do."; echo "go=no" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          [ -s "docs/releases/$version.md" ] || { echo "::error::docs/releases/$version.md is missing"; exit 1; }
+          # GitHub makes a missing environment by itself, with no protection. Then a merge alone would publish.
+          reviewers="$(gh api "repos/$GITHUB_REPOSITORY/environments/release" --jq '[.protection_rules[]? | select(.type == "required_reviewers") | .reviewers[]] | length' 2> /dev/null || echo 0)"
+          [[ "$reviewers" =~ ^[1-9][0-9]*$ ]] || { echo "::error::the release environment has no required reviewer (docs/adr/0015)"; exit 1; }
+          echo "go=yes" >> "$GITHUB_OUTPUT"
+
   release-gate:
     name: release-gate
+    needs: release-plan
+    if: needs.release-plan.outputs.go == 'yes'
     uses: flisk-sh/.github/.github/workflows/release-gate.yml@main
     permissions:
       contents: read
       checks: read
 
-  mac:
+  release-mac:
+    name: release-mac
     permissions:
       contents: write
-    needs: release-gate
+    needs: [release-plan, release-gate]
+    environment: release
     runs-on: macos-15-intel   # the Apple silicon Macs are often taken for hours; this one builds both architectures
     timeout-minutes: 30
     env:
-      TAG: ${{ github.ref_name }}
-      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.release-plan.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
       - run: bash scripts/check.sh
       - name: Build
-        run: FLISK_CONTROL_VERSION="$TAG" bash scripts/bundle.sh --release
+        env:
+          CERTIFICATE: ${{ secrets.SIGN_CERTIFICATE }}
+          CERTIFICATE_PASSWORD: ${{ secrets.SIGN_CERTIFICATE_PASSWORD }}
+        run: |
+          if [ -n "$CERTIFICATE" ]; then
+            FLISK_CONTROL_SIGN_IDENTITY="$(bash scripts/signing.sh use)"; export FLISK_CONTROL_SIGN_IDENTITY
+          else
+            echo "::warning::no certificate, so macOS asks for Accessibility again after this update (docs/adr/0016)"
+          fi
+          FLISK_CONTROL_VERSION="$VERSION" bash scripts/bundle.sh --release
       - name: The app holds both architectures
         run: |
           lipo -archs "build/Flisk Control.app/Contents/MacOS/FliskControl" | grep -q arm64
           lipo -archs "build/Flisk Control.app/Contents/MacOS/FliskControl" | grep -q x86_64
-      - name: Attach to the release
+      # A draft first: a release without the app in it would break the install line while it is uploaded.
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view "$TAG" > /dev/null 2>&1 || gh release create "$TAG" --title "Flisk Control ${TAG#v}" --generate-notes
-          gh release upload "$TAG" build/Flisk-Control-macOS.zip --clobber
+          gh release create "v$VERSION" --draft --target "$GITHUB_SHA" --title "Flisk Control $VERSION" --notes-file "docs/releases/$VERSION.md" build/Flisk-Control-macOS.zip
+          gh release edit "v$VERSION" --draft=false --latest

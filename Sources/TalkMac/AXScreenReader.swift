@@ -128,12 +128,14 @@ public final class AXScreenReader: ScreenReader, @unchecked Sendable {
     var drafts: [Draft] = []
     var visited = 0
     var counts = (actionable: 0, texts: 0)
+    var cut = false                                               // the window has more in it than was read
+    var pageBuilt = false                                         // a web page with something in it was seen
     var front: AXUIElement?                                       // the first page: a second one beside it (split view, side panel) is not told
 
     func walk(_ root: AXUIElement, clip: CGRect?) {
       var stack: [(AXUIElement, Int?, Bool, Bool)] = [(root, nil, browser, false)]
       while let (el, owner, outside, wasOther) = stack.popLast() {
-        if visited >= Self.maxNodes || Date() > deadline { return }
+        if visited >= Self.maxNodes || Date() > deadline { cut = true; return }
         visited += 1
         AXUIElementSetMessagingTimeout(el, 0.25)
         let v = AX.batch(el, Self.attrs)
@@ -164,11 +166,13 @@ public final class AXScreenReader: ScreenReader, @unchecked Sendable {
           }
         } else if let kind = short ?? Self.pressableGroup(role, label, el) {
           let enabled = (v[6] as? Bool) ?? true
+          if enabled, kind != "row", counts.actionable >= Self.maxActionable { cut = true }
           if kind == "row" || (enabled && counts.actionable < Self.maxActionable) {
             if label.isEmpty, let tv = v[12], CFGetTypeID(tv) == AXUIElementGetTypeID() {
               let t = tv as! AXUIElement
               label = Self.clean(AX.string(t, "AXTitle") ?? AX.string(t, "AXValue") ?? "")
             }
+            if kind == "tab" { label = tabName(label) }
             var value = ""
             if secure || (kind == "field" && Self.looksSecret(label)) { value = "(hidden)" }   // the value is never read
             else if !quiet && (kind == "field" || kind == "checkbox" || kind == "menu") { value = Self.readValue(el, kind) }
@@ -183,6 +187,7 @@ public final class AXScreenReader: ScreenReader, @unchecked Sendable {
         // A secret field's own children can hold the text that was typed into it.
         if secure || (short == "field" && Self.looksSecret(label)) { continue }
         let kids = ((v[11] as? [AXUIElement]).flatMap { $0.isEmpty ? nil : $0 }) ?? (v[10] as? [AXUIElement]) ?? []
+        if role == "AXWebArea", !kids.isEmpty { pageBuilt = true }
         for k in kids.reversed() { stack.append((k, childOwner, around, other)) }
       }
     }
@@ -197,17 +202,22 @@ public final class AXScreenReader: ScreenReader, @unchecked Sendable {
       walk(win, clip: winFrame)
     }
     pass()
+    var ready = true
     if askEnhanced(app, appEl) {
       // Chromium and Electron fill their tree in over a second or two after the first request. Look until it stops growing.
+      // A browser that has only just started can need longer, and without its page there is nothing to act on (docs/adr/0012).
       let start = Date()
-      var before = -1
-      while Date().timeIntervalSince(start) < 2.5 {
+      var before = -1, end = browser ? 8.0 : 2.5
+      while Date().timeIntervalSince(start) < end {
         Thread.sleep(forTimeInterval: 0.2)
-        drafts.removeAll(); visited = 0; front = nil; counts = (0, 0); deadline = Date().addingTimeInterval(Self.budget); pass()
-        if counts.actionable >= 3, drafts.count == before, Date().timeIntervalSince(start) > 0.8 { break }
+        drafts.removeAll(); visited = 0; front = nil; counts = (0, 0); cut = false; pageBuilt = false; deadline = Date().addingTimeInterval(Self.budget); pass()
+        if counts.actionable >= 3, drafts.count == before, pageBuilt || !browser, Date().timeIntervalSince(start) > 0.8 { break }
+        if pageBuilt, end == 8 { end = max(2.5, Date().timeIntervalSince(start) + 1.5) }   // the page is there: only let it settle
         before = drafts.count
       }
+      ready = pageBuilt || !browser
     }
+    if cut { addTabs(of: win, clip: winFrame, around: browser, to: &drafts) }
 
     // The focused field is always checked, even when the list was cut short: a password field must never go unseen.
     if let f = AX.element(appEl, "AXFocusedUIElement"), AX.isSecure(f), !drafts.contains(where: { CFEqual($0.el, f) }) {
@@ -222,21 +232,59 @@ public final class AXScreenReader: ScreenReader, @unchecked Sendable {
       AXUIElementSetMessagingTimeout(f, 0.25)
       let label = Self.clean(AX.string(f, "AXTitle") ?? AX.string(f, "AXDescription") ?? "")
       let value = Self.looksSecret(label) ? "(hidden)" : quiet ? "" : Self.readValue(f, "field")
-      drafts.append(Draft(el: f, role: "field", label: label, value: value, secure: false, focused: true, text: false))
+      drafts.append(Draft(el: f, role: "field", label: label, value: value, secure: false, focused: true, text: false, around: browser && !Self.inPage(f)))
     }
 
+    let ownTabs = !browser && areWindowTabs(drafts.filter { $0.role == "tab" }.map(\.label), window: windowTitle)
+    let strict = browser && !isTestedBrowser(app.bundleIdentifier ?? "")
     var elements: [Element] = [], map: [Int: Entry] = [:]
     let named = Set(drafts.filter { !$0.text }.map(\.label))       // a caption that only repeats a control's name adds nothing
     for d in drafts where !(d.text && named.contains(d.label)) && !(d.label.isEmpty && d.role != "field" && d.role != "checkbox") {
       let id = elements.count + 1
       elements.append(Element(id: id, role: d.role, label: d.label, value: d.value, secure: d.secure, focused: d.focused,
-                              local: d.otherPage || (d.around && staysLocal(role: d.role, label: d.label))))
+                              local: d.otherPage || (d.around && (strict || staysLocal(role: d.role, label: d.label))) || (ownTabs && d.role == "tab")))
       map[id] = Entry(el: d.el, role: d.role)
     }
     let page = browser ? Self.page(in: win) : ""                  // last: Chromium shows its page only after the first look
     lock.lock(); entries = map; lastPID = pid; lastWindow = winFrame; lastWindowEl = win; lastPage = page; lock.unlock()
     return Screen(app: app.localizedName ?? "App", bundleID: app.bundleIdentifier ?? "",
-                  window: windowTitle, elements: elements, page: page)
+                  window: windowTitle, elements: elements, page: page, ready: ready)
+  }
+
+  /// A very long page can use up the whole look before the tabs are reached. They get a look of their own, never into the page.
+  private func addTabs(of win: AXUIElement, clip: CGRect?, around: Bool, to drafts: inout [Draft]) {
+    let end = Date().addingTimeInterval(0.6)
+    var stack = [win], seen = 0, added = 0
+    while let el = stack.popLast(), seen < 800, added < 200, Date() < end {
+      seen += 1
+      AXUIElementSetMessagingTimeout(el, 0.25)
+      let v = AX.batch(el, ["AXRole", "AXSubrole", "AXTitle", "AXDescription", "AXPosition", "AXSize", "AXChildren", "AXVisibleChildren"])
+      let role = (v[0] as? String) ?? ""
+      if role == "AXWebArea" { continue }
+      if let clip, let p = AX.point(v[4]), let s = AX.size(v[5]), s.width > 0, s.height > 0, !CGRect(origin: p, size: s).intersects(clip) { continue }
+      if Self.shortRole(role, (v[1] as? String) ?? "") == "tab" {
+        let label = [v[2], v[3]].compactMap { ($0 as? String).map(Self.clean) }.first { !$0.isEmpty } ?? ""
+        if !label.isEmpty, !drafts.contains(where: { CFEqual($0.el, el) }) {
+          added += 1
+          drafts.append(Draft(el: el, role: "tab", label: tabName(label), value: "", secure: false, focused: false, text: false, around: around))
+        }
+        continue
+      }
+      let kids = ((v[7] as? [AXUIElement]).flatMap { $0.isEmpty ? nil : $0 }) ?? (v[6] as? [AXUIElement]) ?? []
+      stack.append(contentsOf: kids.reversed())
+    }
+  }
+
+  /// Is this inside a web page, or is it the browser's own, such as the address field?
+  private static func inPage(_ el: AXUIElement) -> Bool {
+    var at: AXUIElement? = el
+    for _ in 0..<60 {
+      guard let e = at else { return false }
+      AXUIElementSetMessagingTimeout(e, 0.25)
+      if AX.string(e, "AXRole") == "AXWebArea", webAddress(e) != nil { return true }
+      at = AX.element(e, "AXParent")
+    }
+    return false
   }
 
   /// Chromium and Electron build their tree only when asked.

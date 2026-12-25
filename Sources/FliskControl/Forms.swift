@@ -333,3 +333,30 @@ struct SettingsView: View {
     }
   }
 }
+
+// MARK: What the AI gets
+
+struct ScreenTextView: View {
+  let text: String
+  @State private var copied = false
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 12) {
+      Text("What the AI gets").font(Theme.heading(16)).foregroundColor(Theme.ink)
+      Text("This is the window that was in front, as the AI would get it, together with your words and the steps already done. Nothing was sent to show it.")
+        .font(Theme.body(12)).foregroundColor(Theme.muted).fixedSize(horizontal: false, vertical: true)
+      ScrollView {
+        Text(text).font(.system(size: 12, design: .monospaced)).foregroundColor(Theme.ink).textSelection(.enabled)
+          .frame(maxWidth: .infinity, alignment: .leading).padding(12)
+      }.background(Theme.raised).clipShape(RoundedRectangle(cornerRadius: Theme.corner))
+      HStack {
+        Spacer()
+        Button(copied ? "Copied" : "Copy") {
+          NSPasteboard.general.clearContents()
+          copied = NSPasteboard.general.setString(text, forType: .string)
+        }.buttonStyle(PrimaryButton())
+      }
+    }
+    .padding(20).frame(width: 560, height: 520).background(Theme.bg).preferredColorScheme(.light)
+  }
+}

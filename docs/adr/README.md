@@ -13,3 +13,12 @@ Why remote sessions work the way they do. Facts about TeamViewer come from its [
 - [0009](0009-files-go-to-downloads.md) Files go only to Downloads
 - [0010](0010-one-file-for-the-helper.md) The helper uses one file with no packages
 - [0011](0011-what-is-kept.md) What is kept, and where
+
+For the version after 0.2.0:
+
+- [0012](0012-wait-for-the-first-page.md) Wait for the page when a browser has just started
+- [0013](0013-show-what-the-ai-gets.md) The person can see exactly what the AI gets
+- [0014](0014-tabs-have-their-own-list.md) Tabs have their own list, and stay on this Mac in every app
+- [0015](0015-one-approval-releases.md) A release is one approval by the owner
+- [0016](0016-our-own-certificate.md) Sign the app with our own certificate until Apple's is worth it
+- [0017](0017-remote-steps-are-tested-on-a-mac.md) Every remote step is tested on a real Mac

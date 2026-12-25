@@ -21,6 +21,8 @@ const server = createServer(async (q, s) => {
     <button onclick="hit('slow');setTimeout(()=>n.textContent='slow '+ ++c,600)">Slow</button> <label>Note <input id=i oninput="hit('note='+i.value)"></label>
     <script>let c=0;const hit=(x)=>fetch('/hit?'+encodeURIComponent(x))</script>`));
   if (q.url === '/b') return html(page(PRIVATE, '<button onclick="fetch(\'/hit?private\')">Counter</button>'));
+  if (q.url === '/quokka') return html(page('Quokka', '<button onclick="fetch(\'/hit?quokka\')">Meet</button>'));
+  if (q.url === '/long') return html(page('Long page', Array.from({ length: 3000 }, (_, i) => `<a href="#${i}">Line ${i}</a> `).join('')));
   if (q.url.startsWith('/hit?')) { hits.push(decodeURIComponent(q.url.slice(5))); return s.writeHead(204).end(); }
   if (q.url === '/v1/messages') {
     const text = JSON.parse(raw).messages[0].content;
@@ -54,10 +56,6 @@ for (const app of process.argv.length > 2 ? process.argv.slice(2) : ['Google Chr
   if (app === 'Google Chrome') { spawn(`/Applications/${app}.app/Contents/MacOS/${app}`, ['--no-first-run', '--no-default-browser-check', `--user-data-dir=${join(out, 'chrome')}`, B], { stdio: 'ignore', detached: true }).unref(); await sleep(20000); shot('Chrome-start'); }
   else await show('', 8000);
   await show(B, 4000); await show(A, 4000);
-  // Chrome builds its list of controls only when asked, and just after a cold start on a slow Mac that can take longer than one request.
-  let looks = 0;
-  do { fresh(); await say('make the number on this page one higher', '--dry-run'); looks++; } while (!prompts[0]?.includes('Counter') && looks < 6);
-  console.log(`     the page was readable at look ${looks}`);
   shot(app.replace(' ', '-'));
 
   fresh(); let r = await say('make the number on this page one higher');
@@ -83,6 +81,11 @@ for (const app of process.argv.length > 2 ? process.argv.slice(2) : ['Google Chr
   check(`${app}: another tab while it thinks stops the click`, prompts.length > 0 && hits.length === 0, r.t + hits);
   fresh('y'); await sleep(1500); r = await say('make the number on this page one higher', '--site', 'localhost');
   check(`${app}: --site refuses another page and tells the AI nothing`, r.code !== 0 && hits.length + prompts.length === 0, r.t + hits + prompts);
+
+  await show(new URL('/quokka', A).href, 3000); await show(new URL('/long', A).href, 5000);
+  fresh(); const tab = await say('click Quokka'); await sleep(1500);
+  r = await say('click meet');
+  check(`${app}: a tab is found by name behind a very long page, without the AI`, hits.join() === 'quokka' && prompts.length === 0, tab.t + r.t + hits);
 }
 server.close();
 console.log(failed ? `${failed} FAILED` : 'browser test passed');
