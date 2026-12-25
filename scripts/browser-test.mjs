@@ -38,17 +38,18 @@ writeFileSync(join(out, 'key'), 'stub-key');
 const say = (words, ...flags) => new Promise((done) => {
   const p = spawn(join(root, 'build/bin/FliskControl'), ['--say', words, '--base-url', `http://localhost:${port}`, '--key-file', join(out, 'key'), ...flags], { stdio: ['pipe', 'pipe', 'pipe'] });
   let t = ''; p.stdout.on('data', (d) => (t += d)); p.stderr.on('data', (d) => (t += d));
+  const limit = setTimeout(() => { t += '\nstopped after 45 seconds'; p.kill('SIGKILL'); }, 45000);
   p.stdin.end('n\n');
-  p.on('close', (code) => done({ code, t }));
+  p.on('close', (code) => { clearTimeout(limit); done({ code, t }); });
 });
-const shot = (name) => { try { execFileSync('screencapture', ['-x', '-t', 'jpg', join(out, `${name}.jpg`)]); } catch {} };
+const shot = (name) => { try { execFileSync('/usr/sbin/screencapture', ['-x', '-t', 'jpg', join(out, `${name}.jpg`)], { timeout: 10000 }); } catch {} };
 let failed = 0;
 const check = (name, ok, more = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : '\n     ' + String(more).trim().replaceAll('\n', '\n     ')}`); if (!ok) { failed++; shot(name.replace(/\W+/g, '-')); } };
 const fresh = () => { hits = []; prompts = []; delay = 0; };
 
 for (const app of process.argv.length > 2 ? process.argv.slice(2) : ['Google Chrome', 'Safari']) {
   console.log(`== ${app}`);
-  const show = async (url, wait = 2500) => { execFileSync('open', app.includes('Chrome') && url === 'first' ? ['-a', app, '--args', '--no-first-run', '--no-default-browser-check'] : ['-a', app, ...(url === 'first' ? [] : [url])]); await sleep(wait); };
+  const show = async (url, wait = 2500) => { execFileSync('/usr/bin/open', app.includes('Chrome') && url === 'first' ? ['-a', app, '--args', '--no-first-run', '--no-default-browser-check'] : ['-a', app, ...(url === 'first' ? [] : [url])], { timeout: 20000 }); await sleep(wait); };
   await show('first', 8000); await show(B, 4000); await show(A, 4000);
   await say('click nothing at all here', '--dry-run');                     // wakes the list of controls once
   shot(app.replace(' ', '-'));

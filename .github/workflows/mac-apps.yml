@@ -25,12 +25,15 @@ jobs:
           package-manager-cache: false
       - run: bash scripts/compile.sh && bash scripts/bundle.sh
       - name: The app's own windows
-        run: node scripts/app-test.mjs "$PWD/build/Flisk Control.app"
+        timeout-minutes: 4
+        run: node scripts/app-test.mjs
       - name: Browsers
         if: always()
+        timeout-minutes: 9
         run: node scripts/browser-test.mjs
       - name: The test window
         if: always()
+        timeout-minutes: 6
         run: |
           brew install --quiet oven-sh/bun/bun
           bash scripts/e2e.sh
