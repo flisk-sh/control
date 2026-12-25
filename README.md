@@ -43,9 +43,20 @@ You can answer its questions with the buttons or by voice ("yes", "no"). Saying 
 
 Press Esc twice, or Control+Option+Esc, or choose Stop in the menu, to stop everything, including the voice. Esc twice does not work while a password field has the keyboard; the other two do.
 
+## Let someone control this Mac
+
+For a helper far away, such as your own Claude in a cloud session. Early: not yet used on many Macs.
+
+1. Choose "Let someone control this Mac..." in the menu and give the code to your helper. It works once, for 10 minutes.
+2. The helper runs `curl -fsSLO https://control.flisk.si/remote.mjs` and `node remote.mjs connect CODE`. `node remote.mjs help` lists the rest.
+3. Press Allow. You choose how long (30 minutes, 2 hours or 8 hours), whether risky steps ask you, and whether they may take pictures of the front window.
+
+A bar shows who controls the Mac until it ends. Stop, Esc twice, locking the Mac or sleep end it at once. What was done is listed in `~/.flisk-control/remote.log`.
+Messages are sealed with the code, so the relay on control.flisk.si cannot read them. There is no way in without you: [docs/adr](docs/adr/README.md) explains each choice.
+
 ## What leaves this Mac
 
-When you talk, the sound of your words goes to Flisk, where a speech model turns it into text. Flisk does not keep the sound. Silence is not sent, and typing sends no sound. No picture of your screen is taken. When a request needs the AI, Flisk Control sends your words and the names and text of the controls in the front window to the AI in use: Flisk's free AI, unless you pick another. The free Flisk AI can include outside free model providers, so do not use it with private windows open. Fields that macOS marks as password fields are never read. Fields named like a password, code or card are hidden too, and terminals, settings and password managers are read by control names only.
+When you talk, the sound of your words goes to Flisk, where a speech model turns it into text. Flisk does not keep the sound. Silence is not sent, and typing sends no sound. No picture of your screen is taken, unless you allow pictures in a remote session. When a request needs the AI, Flisk Control sends your words and the names and text of the controls in the front window to the AI in use: Flisk's free AI, unless you pick another. The free Flisk AI can include outside free model providers, so do not use it with private windows open. Fields that macOS marks as password fields are never read. Fields named like a password, code or card are hidden too, and terminals, settings and password managers are read by control names only.
 
 Keys are saved in `~/.flisk-control/key` (Flisk) and `~/.flisk-control/claude-key` (Claude), and `~/.flisk-control/<service>-key` for the others. The folder is 0700 and the files are 0600. A key is only sent to the provider it belongs to. Ollama needs no key. "Claude, signed in on this Mac" runs your own Claude Code with no tools and none of your settings, only to plan the steps. It never reads your sign-in, and requests count towards your plan.
 
@@ -56,11 +67,11 @@ Keys are saved in `~/.flisk-control/key` (Flisk) and `~/.flisk-control/claude-ke
 | Flisk free AI | 40 requests a day for each person with no key, and 400 a day for everybody. With a free key, 2,000 a day per key. All Flisk products share one daily free allowance, so it can run out sooner. |
 | Hearing | 40 minutes of sound a day for each person, and 60 minutes a day for everybody, with no key. Longer sentences are sent more than once while you talk, so count on about half. Typing has no such limit. |
 | Simple commands | Never use the AI that plans. Spoken ones still need hearing. |
-| Pictures | Never taken or sent. |
+| Pictures | Never taken or sent, unless you tick them for a remote session. |
 
 ## Not there yet
 
-- No screenshots, so it cannot see pictures, or apps that hide their controls from Accessibility.
+- It works from names, not screenshots, so it cannot use pictures, or apps that hide their controls from Accessibility.
 - The app is for macOS only. For a Linux computer with no monitor there is an early command-line version: [scripts/linux](scripts/linux/README.md).
 - Not signed by Apple. The first open needs a step: open the app, then System Settings, Privacy and Security, Open Anyway.
 - Hearing needs the internet. Words take about one to three seconds after you stop talking, sometimes more.
