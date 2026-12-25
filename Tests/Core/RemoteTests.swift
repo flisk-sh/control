@@ -58,7 +58,7 @@ func remoteTests() async {
     let answer = Data(base64Encoded: "CQkJCQkJCQkJCQkJVXkoCCssNmgGIi1BmwyFnedwbcHm0O8GfzwH")!
     equal(try RemoteSeal.open(answer, c.key, RemoteSeal.answer(to: ask)), Data(#"{"ok":true}"#.utf8))
   }
-  await test("remote: two codes are never the same") { expect(RemoteCode() != RemoteCode()) }
+  await test("remote: two codes are never the same") { let a = RemoteCode(), b = RemoteCode(); expect(a != b) }
 
   await test("remote: nothing works before Allow") {
     let c = Caller(Desk(page, asks))

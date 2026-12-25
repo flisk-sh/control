@@ -4,7 +4,7 @@
 import { spawn } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import assert from 'node:assert/strict';
 import * as r from '../website/public/remote.mjs';
 
@@ -18,7 +18,7 @@ const run = (...args) => new Promise((done) => {
 });
 const sleep = (ms) => new Promise((f) => setTimeout(f, ms));
 
-const wrangler = spawn('npx', ['--yes', '--ignore-scripts', 'wrangler@4.175.0', 'dev', '--port', String(port), '--ip', '127.0.0.1'],
+const wrangler = spawn(join(dirname(process.execPath), 'npx'), ['--yes', '--ignore-scripts', 'wrangler@4.175.0', 'dev', '--port', String(port), '--ip', '127.0.0.1'],
   { cwd: join(root, 'website'), detached: true, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, WRANGLER_SEND_METRICS: 'false' } });
 let log = ''; wrangler.stdout.on('data', (d) => (log += d)); wrangler.stderr.on('data', (d) => (log += d));
 let mac;

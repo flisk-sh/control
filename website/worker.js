@@ -39,7 +39,7 @@ export class Room extends DurableObject {
 
     const id = crypto.randomUUID().replaceAll('-', '');
     const frame = new Uint8Array(16 + body.length);
-    frame.set(id.match(/../g).map((h) => parseInt(h, 16)));
+    frame.set(id.match(/../g).map((h) => Number.parseInt(h, 16)));
     frame.set(body, 16);
     return new Promise((done) => {
       const timer = setTimeout(() => this.answer(id, say(504, 'The Mac did not answer in time.')), WAIT_MS);
