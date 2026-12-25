@@ -11,11 +11,11 @@ concurrency:
   group: mac-apps-one-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 jobs:
-  # One job, because the Macs are shared with every flisk-sh repository.
+  # One job on an Intel Mac: the Apple silicon Macs are short, and the releases of every flisk-sh repository need them.
   mac:
     name: Browsers and windows
-    runs-on: macos-latest
-    timeout-minutes: 22
+    runs-on: macos-15-intel
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
