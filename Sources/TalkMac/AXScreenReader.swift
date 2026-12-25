@@ -172,6 +172,7 @@ public final class AXScreenReader: ScreenReader, @unchecked Sendable {
               let t = tv as! AXUIElement
               label = Self.clean(AX.string(t, "AXTitle") ?? AX.string(t, "AXValue") ?? "")
             }
+            if kind == "tab" { label = tabName(label) }
             var value = ""
             if secure || (kind == "field" && Self.looksSecret(label)) { value = "(hidden)" }   // the value is never read
             else if !quiet && (kind == "field" || kind == "checkbox" || kind == "menu") { value = Self.readValue(el, kind) }
@@ -265,7 +266,7 @@ public final class AXScreenReader: ScreenReader, @unchecked Sendable {
         let label = [v[2], v[3]].compactMap { ($0 as? String).map(Self.clean) }.first { !$0.isEmpty } ?? ""
         if !label.isEmpty, !drafts.contains(where: { CFEqual($0.el, el) }) {
           added += 1
-          drafts.append(Draft(el: el, role: "tab", label: label, value: "", secure: false, focused: false, text: false, around: around))
+          drafts.append(Draft(el: el, role: "tab", label: tabName(label), value: "", secure: false, focused: false, text: false, around: around))
         }
         continue
       }

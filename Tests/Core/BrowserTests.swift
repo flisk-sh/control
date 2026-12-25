@@ -47,6 +47,7 @@ func browserTests() async {
     expect(areWindowTabs(["Taxes", "Downloads"], window: "Downloads"))
     for w in ["Settings", ""] { expect(!areWindowTabs(["General", "Advanced"], window: w), w) }
     expect(!areWindowTabs(["Downloads"], window: "Downloads"))
+    equal(tabName("Quokka - Memory usage - 10.6 MB"), "Quokka"); equal(tabName("Memory usage - a guide"), "Memory usage - a guide")
   }
   await test("a browser whose page is not there yet: the AI is not asked, a simple command still works") {
     let s = Screen(app: "Google Chrome", bundleID: "com.google.Chrome", window: "Page", elements: [], ready: false)
