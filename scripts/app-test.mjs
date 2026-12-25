@@ -21,14 +21,14 @@ const clickAt = async (x, y) => {
   await sleep(700);
 };
 // Scripts cannot see into these floating windows, so the test does what a person does: it finds the green button and clicks it with the mouse.
-const press = async (what) => {
+const press = async (what, left = 0.35, right = 0.65) => {
   const png = join(out, 'now.png'), bmp = join(out, 'now.bmp');
   execFileSync('/usr/sbin/screencapture', ['-x', png], { timeout: 10000 });
   execFileSync('/usr/bin/sips', ['-s', 'format', 'bmp', png, '--out', bmp], { stdio: 'ignore', timeout: 20000 });
   const b = readFileSync(bmp), start = b.readUInt32LE(10), w = b.readInt32LE(18), high = b.readInt32LE(22), h = Math.abs(high), n = b.readUInt16LE(28) / 8, row = Math.ceil((w * n) / 4) * 4;
   const green = (x, y) => { const o = start + (high > 0 ? h - 1 - y : y) * row + x * n, [bl, g, r] = [b[o], b[o + 1], b[o + 2]]; return g - r > 80 && g - bl > 20 && g > 90 && g < 180 && r < 70; };
   let low = -1; const xs = [], ys = [];
-  for (let y = Math.floor(h * 0.6); y > h * 0.025 && (low < 0 || y > low - 30); y--) for (let x = Math.floor(w * 0.35); x < w * 0.65; x++) if (green(x, y)) { if (low < 0) low = y; xs.push(x); ys.push(y); }
+  for (let y = Math.floor(h * 0.6); y > h * 0.025 && (low < 0 || y > low - 30); y--) for (let x = Math.floor(w * left); x < w * right; x++) if (green(x, y)) { if (low < 0) low = y; xs.push(x); ys.push(y); }
   must(xs.length > 200, `the green button for "${what}" is on screen`, `${xs.length} green points in ${w}x${h}`);
   const mid = (a) => (a.reduce((m, v) => Math.min(m, v), Infinity) + a.reduce((m, v) => Math.max(m, v), 0)) / 2;
   await clickAt(mid(xs) / w, mid(ys) / h);
@@ -44,10 +44,9 @@ execFileSync('/usr/bin/open', ['-a', 'TextEdit', join(out, 'note.txt')]); await 
 const menu = (item) => { inApp('click menu bar item 1 of menu bar (count of menu bars)'); execFileSync('/bin/sleep', ['0.7']); inApp(`click menu item "${item}" of menu 1 of menu bar item 1 of menu bar (count of menu bars)`); };
 /// Runs a step of the helper. When the Mac asks the person first, the green button is pressed. Says if it asked.
 const step = async (...a) => {
-  let r; const going = run(...a).then((x) => (r = x));
-  for (let i = 0; i < 24 && !r; i++) await sleep(250);
-  const asked = !r; if (asked) { shot('asked-' + a[0]); await press(`yes to ${a[0]}`); }
-  await Promise.race([going, sleep(20000)]);
+  const going = run(...a), asked = (await Promise.race([going, sleep(6000)])) === undefined;
+  if (asked) { shot('asked-' + a[0]); await press(`yes to ${a[0]}`); }
+  const r = await Promise.race([going, sleep(20000)]);
   return { ...(r ?? { code: 1, t: 'no answer in 20 seconds' }), asked };
 };
 const connect = async (pictures) => {
@@ -63,10 +62,16 @@ const connect = async (pictures) => {
 };
 
 // What the AI gets: the text is on this Mac, in a window of its own.
-menu('Show what the AI gets'); await sleep(3000); shot('1-what-the-ai-gets');
-const told = inApp('set t to ""\nrepeat with e in (entire contents of window 1)\ntry\nset t to t & (value of e as text) & "\\n"\nend try\nend repeat\nreturn t');
-must(told.includes('App: TextEdit') && told.includes('note.txt'), 'the person sees what the AI would get', told);
-inApp('click button 1 of window 1'); execFileSync('/usr/bin/open', ['-a', 'TextEdit']); await sleep(1000);
+const shown = async (name) => {
+  menu('Show what the AI gets'); await sleep(3000); shot(name);
+  await press('Copy', 0.6, 0.8);
+  const text = execFileSync('/usr/bin/pbpaste', { encoding: 'utf8' });
+  await clickAt(456 / 900, 18 / 506);                      // its close button
+  return text;
+};
+const told = await shown('1-what-the-ai-gets');
+must(told.startsWith('App: TextEdit\nWindow: note.txt') && told.includes('= "Note"'), 'the person sees what the AI would get', told);
+execFileSync('/usr/bin/open', ['-a', 'TextEdit']); await sleep(1000);
 
 const h = await connect(false); console.log(h.t); shot('4-bar');
 const field = h.t.match(/^ *(\d+) field/m)?.[1];
@@ -96,7 +101,9 @@ execFileSync('/usr/bin/open', ['-a', 'Finder', secret]); await sleep(3000);
 const newTab = await step('press', 'cmd+t'); await sleep(2000); shot('7-finder-tabs');
 const finder = await run('look');
 must(/^Finder \|/m.test(finder.t) && !finder.t.includes('Zebra'), 'the name of another Finder tab stays on the Mac', newTab.t + finder.t);
-menu('Show what the AI gets'); await sleep(2500); shot('8-finder-text');
+const own = await shown('8-finder-text');
+must(own.startsWith('App: Finder') && !own.includes('Zebra') && own.includes('private'), 'and the person can see that', own);
+execFileSync('/usr/bin/open', ['-a', 'Finder']); await sleep(1000);
 
 await press('Stop'); await sleep(1500);
 const after = await run('type', 'too late'); must(after.code !== 0, 'nothing works after Stop', after.t); console.log(after.t); shot('9-after');

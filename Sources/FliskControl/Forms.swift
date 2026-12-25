@@ -338,6 +338,7 @@ struct SettingsView: View {
 
 struct ScreenTextView: View {
   let text: String
+  @State private var copied = false
 
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
@@ -348,6 +349,13 @@ struct ScreenTextView: View {
         Text(text).font(.system(size: 12, design: .monospaced)).foregroundColor(Theme.ink).textSelection(.enabled)
           .frame(maxWidth: .infinity, alignment: .leading).padding(12)
       }.background(Theme.raised).clipShape(RoundedRectangle(cornerRadius: Theme.corner))
+      HStack {
+        Spacer()
+        Button(copied ? "Copied" : "Copy") {
+          NSPasteboard.general.clearContents()
+          copied = NSPasteboard.general.setString(text, forType: .string)
+        }.buttonStyle(PrimaryButton())
+      }
     }
     .padding(20).frame(width: 560, height: 520).background(Theme.bg).preferredColorScheme(.light)
   }

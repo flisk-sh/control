@@ -10,7 +10,7 @@ name="Flisk Control (self-signed)"
 
 make() {
   local dir="$1"; mkdir -p "$dir"; chmod 700 "$dir"
-  [ ! -e "$dir/certificate.p12" ] || { echo "There is already a certificate in $dir." >&2; exit 1; }
+  [[ ! -e "$dir/certificate.p12" ]] || { echo "There is already a certificate in $dir." >&2; exit 1; }
   (
     umask 077
     cat > "$dir/request.cnf" <<CNF
@@ -51,7 +51,7 @@ try() {
   local dir="build/signing-test"; mkdir -p "$dir"; local keys; keys="$(mktemp -d)/keys"
   make "$keys"
   CERTIFICATE="$(cat "$keys/certificate.txt")" CERTIFICATE_PASSWORD="$(cat "$keys/password.txt")"; export CERTIFICATE CERTIFICATE_PASSWORD
-  local id; id="$(use)"; [ -n "$id" ] || { echo "FAIL no identity" >&2; exit 1; }
+  local id; id="$(use)"; [[ -n "$id" ]] || { echo "FAIL no identity" >&2; exit 1; }
   for n in 1 2; do
     printf 'import ApplicationServices\nprint("version %s", AXIsProcessTrusted())\n' "$n" > "$dir/main.swift"
     swiftc "$dir/main.swift" -o "$dir/app$n"
@@ -61,7 +61,7 @@ try() {
   done
   echo "macOS knows both builds by: $(cat "$dir/requirement1")"
   ! cmp -s "$dir/hash1" "$dir/hash2" || { echo "FAIL the two builds are the same file" >&2; exit 1; }
-  [ -s "$dir/requirement1" ] && cmp -s "$dir/requirement1" "$dir/requirement2" || { echo "FAIL the two builds are two apps to macOS" >&2; exit 1; }
+  [[ -s "$dir/requirement1" ]] && cmp -s "$dir/requirement1" "$dir/requirement2" || { echo "FAIL the two builds are two apps to macOS" >&2; exit 1; }
   codesign --verify -R="$(cat "$dir/requirement1")" "$dir/app2" || { echo "FAIL version 2 does not meet what version 1 was allowed by" >&2; exit 1; }
   echo "ok   two different builds are one app to macOS"
 }
