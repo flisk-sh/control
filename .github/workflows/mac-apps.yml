@@ -7,14 +7,22 @@ on:
     paths: ["Sources/**", "scripts/browser-test.mjs", "scripts/app-test.mjs", "scripts/e2e.sh", ".github/workflows/mac-apps.yml"]
 permissions:
   contents: read
-concurrency:
-  group: mac-apps-${{ github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: true
 jobs:
-  mac:
-    name: Browsers and windows
+  try:
+    name: ${{ matrix.what }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { what: Own windows, run: bash scripts/bundle.sh && node scripts/app-test.mjs }
+          - { what: Chrome, run: node scripts/browser-test.mjs "Google Chrome" }
+          - { what: Safari, run: node scripts/browser-test.mjs Safari }
+          - { what: Test window, run: brew install --quiet oven-sh/bun/bun && bash scripts/e2e.sh }
+    concurrency:
+      group: mac-apps-${{ matrix.what }}-${{ github.event.pull_request.number || github.run_id }}
+      cancel-in-progress: true
     runs-on: macos-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -23,24 +31,15 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
-      - run: bash scripts/compile.sh && bash scripts/bundle.sh
-      - name: The app's own windows
-        timeout-minutes: 4
-        run: node scripts/app-test.mjs
-      - name: Browsers
-        if: always()
-        timeout-minutes: 9
-        run: node scripts/browser-test.mjs
-      - name: The test window
-        if: always()
-        timeout-minutes: 6
-        run: |
-          brew install --quiet oven-sh/bun/bun
-          bash scripts/e2e.sh
+      - run: bash scripts/compile.sh
+      - name: ${{ matrix.what }}
+        timeout-minutes: 7
+        run: ${{ matrix.run }}
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        if: always()
+        if: failure() || success()
         with:
-          name: pictures
+          name: ${{ matrix.what }}
           path: |
             build/app-test/*.jpg
             build/browser-test/*.jpg
+          if-no-files-found: ignore
