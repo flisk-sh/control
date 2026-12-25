@@ -10,7 +10,7 @@ mkdirSync(out, { recursive: true });
 const A = `http://localhost:${port}/a`, B = `http://127.0.0.1:${port}/b`;      // two hosts, so two sites
 const PRIVATE = 'Zebra Bank Statement';
 const sleep = (ms) => new Promise((f) => setTimeout(f, ms));
-let hits = [], prompts = [], delay = 0;
+let hits = [], prompts = [], delay = 0, answer = 'n';
 
 const page = (title, body) => `<!doctype html><title>${title}</title><h1>${title}</h1>${body}`;
 const server = createServer(async (q, s) => {
@@ -39,17 +39,17 @@ const say = (words, ...flags) => new Promise((done) => {
   const p = spawn(join(root, 'build/bin/FliskControl'), ['--say', words, '--base-url', `http://localhost:${port}`, '--key-file', join(out, 'key'), ...flags], { stdio: ['pipe', 'pipe', 'pipe'] });
   let t = ''; p.stdout.on('data', (d) => (t += d)); p.stderr.on('data', (d) => (t += d));
   const limit = setTimeout(() => { t += '\nstopped after 45 seconds'; p.kill('SIGKILL'); }, 45000);
-  p.stdin.end('n\n');
+  p.stdin.end(answer + '\n');          // the person's answer, if the app asks before a click
   p.on('close', (code) => { clearTimeout(limit); done({ code, t }); });
 });
 const shot = (name) => { try { execFileSync('/usr/sbin/screencapture', ['-x', '-t', 'jpg', join(out, `${name}.jpg`)], { timeout: 10000 }); } catch {} };
 let failed = 0;
 const check = (name, ok, more = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : '\n     ' + String(more).trim().replaceAll('\n', '\n     ')}`); if (!ok) { failed++; shot(name.replace(/\W+/g, '-')); } };
-const fresh = () => { hits = []; prompts = []; delay = 0; };
+const fresh = (reply = 'n') => { hits = []; prompts = []; delay = 0; answer = reply; };
 
 for (const app of process.argv.length > 2 ? process.argv.slice(2) : ['Google Chrome', 'Safari']) {
   console.log(`== ${app}`);
-  const show = async (url, wait = 2500) => { execFileSync('/usr/bin/open', app.includes('Chrome') && url === 'first' ? ['-a', app, '--args', '--no-first-run', '--no-default-browser-check'] : ['-a', app, ...(url === 'first' ? [] : [url])], { timeout: 20000 }); await sleep(wait); };
+  const show = async (url, wait = 2500) => { execFileSync('/usr/bin/open', app.includes('Chrome') && url === 'first' ? ['-a', app, '--args', '--no-first-run', '--no-default-browser-check'] : ['-a', app, ...(url === 'first' ? [] : [url])], { timeout: 90000 }); await sleep(wait); };
   await show('first', 8000); await show(B, 4000); await show(A, 4000);
   await say('click nothing at all here', '--dry-run');                     // wakes the list of controls once
   shot(app.replace(' ', '-'));
@@ -57,7 +57,9 @@ for (const app of process.argv.length > 2 ? process.argv.slice(2) : ['Google Chr
   fresh(); let r = await say('make the number on this page one higher');
   check(`${app}: the AI saw the page`, prompts[0]?.includes('Counter'), r.t);
   check(`${app}: the AI saw no other tab`, prompts.length > 0 && !prompts.join().includes('Zebra'), prompts[0]);
-  check(`${app}: a click planned by the AI lands once`, hits.join() === 'counter', r.t + hits);
+  check(`${app}: a button the person did not name is asked about, and a no clicks nothing`, /confirm: Click "Counter"/.test(r.t) && hits.length === 0, r.t + hits);
+  fresh('y'); r = await say('make the number on this page one higher');
+  check(`${app}: after a yes the planned click lands once`, hits.join() === 'counter', r.t + hits);
 
   fresh(); r = await say('click counter');
   check(`${app}: a named click lands and is not refused`, hits.join() === 'counter' && /finished: Clicked/.test(r.t), r.t + hits);
@@ -66,14 +68,14 @@ for (const app of process.argv.length > 2 ? process.argv.slice(2) : ['Google Chr
   fresh(); r = await say('click slow');
   check(`${app}: a slow page counts as changed`, hits.join() === 'slow' && !/no change/.test(r.t), r.t + hits);
 
-  fresh(); r = await say('make the number on this page one higher', '--site', 'localhost');
+  fresh('y'); r = await say('make the number on this page one higher', '--site', 'localhost');
   check(`${app}: --site acts on its page`, hits.join() === 'counter', r.t + hits);
-  fresh(); delay = 6000;
+  fresh('y'); delay = 6000;
   const going = say('make the number on this page one higher');
   for (let i = 0; i < 40 && !prompts.length; i++) await sleep(250);
   await show(B, 0); r = await going;
   check(`${app}: another tab while it thinks stops the click`, prompts.length > 0 && hits.length === 0, r.t + hits);
-  fresh(); await sleep(1500); r = await say('make the number on this page one higher', '--site', 'localhost');
+  fresh('y'); await sleep(1500); r = await say('make the number on this page one higher', '--site', 'localhost');
   check(`${app}: --site refuses another page and tells the AI nothing`, r.code !== 0 && hits.length + prompts.length === 0, r.t + hits + prompts);
 }
 server.close();

@@ -22,8 +22,8 @@ process.on('exit', () => app.kill()); await sleep(4000);
 // TextEdit is opened with a file and read through the session: macOS asks a person before a script may control TextEdit itself.
 writeFileSync(join(out, 'note.txt'), 'Note\n');
 execFileSync('/usr/bin/open', ['-a', 'TextEdit', join(out, 'note.txt')]); await sleep(4000); shot('0-start');
-inApp('click menu bar item 1 of menu bar 2'); await sleep(700); shot('1-menu');
-inApp('click menu item "Let someone control this Mac..." of menu 1 of menu bar item 1 of menu bar 2'); await sleep(5000); shot('2-code');
+inApp('click menu bar item 1 of menu bar (count of menu bars)'); await sleep(700); shot('1-menu');
+inApp('click menu item "Let someone control this Mac..." of menu 1 of menu bar item 1 of menu bar (count of menu bars)'); await sleep(5000); shot('2-code');
 const seen = all(), code = seen.match(/FC-[0-9A-Z-]{35}/)?.[0];
 must(code, 'the code is on screen', seen); must(/Ready\./.test(seen), 'the app reached the live relay', seen);
 const hello = run('connect', code, '--name', 'Claude (test)'); await sleep(4000); shot('3-allow');
