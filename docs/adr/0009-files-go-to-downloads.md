@@ -1,6 +1,6 @@
 # 0009. Files go only to Downloads
 
-Status: proposed, 2026-12-25
+Status: accepted by the owner, 2026-12-26
 
 ## Context
 

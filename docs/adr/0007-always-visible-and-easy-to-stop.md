@@ -1,6 +1,6 @@
 # 0007. A session is always visible and stops at once
 
-Status: proposed, 2026-12-25
+Status: accepted by the owner, 2026-12-26
 
 ## Context
 

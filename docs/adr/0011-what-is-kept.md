@@ -1,6 +1,6 @@
 # 0011. What is kept, and where
 
-Status: proposed, 2026-12-25
+Status: accepted by the owner, 2026-12-26
 
 ## Context
 

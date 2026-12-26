@@ -1,6 +1,6 @@
 # 0006. Every remote step passes the same gate
 
-Status: proposed, 2026-12-25
+Status: accepted by the owner, 2026-12-26
 
 ## Context
 

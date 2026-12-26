@@ -1,6 +1,6 @@
 # 0002. Only the person at the Mac starts a session
 
-Status: proposed, 2026-12-25
+Status: accepted by the owner, 2026-12-26
 
 ## Context
 
