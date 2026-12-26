@@ -1,6 +1,6 @@
 # 0001. Remote sessions are part of Flisk Control
 
-Status: proposed, 2026-12-25
+Status: accepted by the owner, 2026-12-26
 
 ## Context
 
