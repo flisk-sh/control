@@ -318,11 +318,14 @@ struct FirstRunView: View {
 
 struct SettingsView: View {
   @ObservedObject var prefs: Prefs
+  /// The same as the menu item, for a Mac whose menu bar is full or hides the icon.
+  let share: () -> Void
   @StateObject private var perms = PermState()
 
   var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: 18) {
+        section("Remote control") { Button("Let someone control this Mac...", action: share).buttonStyle(PrimaryButton()) }
         section("AI") { BrainForm(prefs: prefs) }
         section("Talking") {
           Toggle("Speak answers", isOn: $prefs.speak).toggleStyle(.switch).foregroundColor(Theme.ink)
