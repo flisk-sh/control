@@ -22,3 +22,4 @@ For the version after 0.2.0:
 - [0015](0015-one-approval-releases.md) A release is one approval by the owner
 - [0016](0016-our-own-certificate.md) Sign the app with our own certificate until Apple's is worth it
 - [0017](0017-remote-steps-are-tested-on-a-mac.md) Every remote step is tested on a real Mac
+- [0018](0018-clear-the-old-permission.md) Updates clear the old Accessibility permission

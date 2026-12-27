@@ -38,6 +38,14 @@ enum Grant { case granted, notAsked, denied }
     else { accessibilityAsked = true; _ = Permissions.accessibility(ask: true) }
     refresh()
   }
+  /// For a switch that is on in System Settings while the tick here stays empty.
+  func startAccessibilityAgain() {
+    Permissions.forgetAccessibility()
+    accessibilityAsked = true
+    _ = Permissions.accessibility(ask: true)
+    Permissions.openSettings(.accessibility)
+    refresh()
+  }
   func fixMicrophone() {
     if microphone == .notAsked { Task { _ = await Permissions.microphone(); refresh() } } else { Permissions.openSettings(.microphone) }
   }
@@ -48,6 +56,14 @@ struct PermissionRows: View {
   var body: some View {
     VStack(spacing: 8) {
       row("Accessibility", "Lets Flisk Control read the controls in the front window and click them.", perms.accessibility, perms.fixAccessibility)
+      if perms.accessibility != .granted {
+        HStack {
+          Text("Switched on, but no tick here?").font(Theme.body(12)).foregroundColor(Theme.muted)
+          Spacer()
+          Button("Fix it", action: perms.startAccessibilityAgain).buttonStyle(SecondaryButton())
+            .accessibilityLabel("Fix the Accessibility permission")
+        }.padding(.horizontal, 14)
+      }
       row("Microphone", "Lets Flisk Control hear you after you press the keys.", perms.microphone, perms.fixMicrophone)
     }
   }
@@ -302,11 +318,14 @@ struct FirstRunView: View {
 
 struct SettingsView: View {
   @ObservedObject var prefs: Prefs
+  /// The same as the menu item, for a Mac whose menu bar is full or hides the icon.
+  let share: () -> Void
   @StateObject private var perms = PermState()
 
   var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: 18) {
+        section("Remote control") { Button("Let someone control this Mac...", action: share).buttonStyle(PrimaryButton()) }
         section("AI") { BrainForm(prefs: prefs) }
         section("Talking") {
           Toggle("Speak answers", isOn: $prefs.speak).toggleStyle(.switch).foregroundColor(Theme.ink)

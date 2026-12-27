@@ -27,11 +27,23 @@ if pgrep -x FliskControl >/dev/null 2>&1; then
   osascript -e 'tell application id "si.flisk.control" to quit' >/dev/null 2>&1 || true
   sleep 1
 fi
+old=""
 if [ -e "$app" ]; then
+  old="$(codesign -d -r- "$app" 2>/dev/null || echo unknown)"
   mv "$app" "$HOME/.Trash/Flisk Control $(date +%Y-%m-%d-%H%M%S).app"
-  echo "Moved the older copy to the Trash. macOS may ask for the Accessibility permission again."
+  echo "Moved the older copy to the Trash."
 fi
 ditto "$tmp/new/Flisk Control.app" "$app"
+
+# macOS ties the Accessibility permission to the signature. For a differently signed copy the old entry still looks
+# switched on but does not count, so it is removed and you turn it on once more.
+if [ -n "$old" ] && [ "$old" != "$(codesign -d -r- "$app" 2>/dev/null || echo unknown)" ]; then
+  if tccutil reset Accessibility si.flisk.control >/dev/null 2>&1; then
+    echo "Cleared the old Accessibility permission. Turn on Flisk Control when macOS asks."
+  else
+    echo "If Flisk Control shows no tick for Accessibility, press Fix it in its Settings."
+  fi
+fi
 
 echo "Installed $app"
 [ -n "${FLISK_CONTROL_NO_OPEN:-}" ] || open "$app"

@@ -276,7 +276,7 @@ import TalkMac
   @objc private func toggleDry() { prefs.dryRun.toggle() }
   @objc private func quit() { remote.stop(); stopRunning(); NSApp.terminate(nil) }
   private func openWelcome() { open("first", "Welcome to Flisk Control") { FirstRunView(prefs: self.prefs) { self.close("first") } } }
-  @objc private func openSettings() { open("settings", "Flisk Control Settings") { SettingsView(prefs: self.prefs) } }
+  @objc private func openSettings() { open("settings", "Flisk Control Settings") { SettingsView(prefs: self.prefs) { [weak self] in if self?.remote.isOn == false { self?.toggleRemote() } } } }
   @objc private func showPrivacy() {
     NSApp.activate(ignoringOtherApps: true)
     let a = NSAlert()
