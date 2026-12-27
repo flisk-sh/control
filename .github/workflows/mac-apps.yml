@@ -4,7 +4,7 @@ name: Mac apps
 on:
   workflow_dispatch:
   pull_request:
-    paths: ["Sources/**", "scripts/browser-test.mjs", "scripts/app-test.mjs", "scripts/signing.sh", "scripts/bundle.sh", ".github/workflows/mac-apps.yml"]
+    paths: ["Sources/**", "scripts/browser-test.mjs", "scripts/app-test.mjs", "scripts/signing.sh", "scripts/bundle.sh", "website/public/install.sh", ".github/workflows/mac-apps.yml"]
 permissions:
   contents: read
 concurrency:
@@ -32,6 +32,14 @@ jobs:
         if: success() || failure()
         timeout-minutes: 8
         run: bash scripts/bundle.sh && node scripts/app-test.mjs
+      # An update must not leave the old copy's permission behind: install the public release over the copy built here.
+      - name: Update clears the old permission
+        if: success() || failure()
+        timeout-minutes: 4
+        run: |
+          rm -rf "/Applications/Flisk Control.app" && ditto "build/Flisk Control.app" "/Applications/Flisk Control.app"
+          FLISK_CONTROL_NO_OPEN=1 sh website/public/install.sh | tee /tmp/install.txt
+          grep -q "Cleared the old Accessibility permission" /tmp/install.txt
       - name: Chrome
         if: success() || failure()
         timeout-minutes: 9
