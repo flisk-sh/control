@@ -206,6 +206,15 @@ func brainTests() async {
     // Calls that Flisk passes on are still named after the service (ADR 0019).
     equal(Provider.name(of: Provider.go.through), "OpenCode Go")
     equal(Provider.name(of: Provider.zen.through), "OpenCode Zen")
+    equal(Provider.name(of: Provider.martllm.through), "MartLLM")
+    equal(Provider.name(of: URL(string: Provider.martllm.base + "/chat/completions")!), "MartLLM")
+    equal(Provider.martllm.signsIn, true)
+    var saw = false
+    let row = { (state: String, on: Bool) in Data("{\"data\":[{\"provider\":\"martllm\",\"state\":\"\(state)\",\"connected\":\(on)}]}".utf8) }
+    equal(Accounts.outcome("martllm", in: row("none", false), sawWaiting: &saw), nil)
+    equal(Accounts.outcome("martllm", in: row("waiting", false), sawWaiting: &saw), nil)
+    equal(Accounts.outcome("martllm", in: row("connected", true), sawWaiting: &saw), true)
+    equal(Accounts.outcome("martllm", in: row("none", false), sawWaiting: &saw), false)
     equal(Provider.name(of: URL(string: Provider.flisk.base)!), nil)
     equal(Provider.claude.through.absoluteString, "https://inference.flisk.si/providers/anthropic/v1")
     // The speech model: the Mac's own language when there is a pack for it (ADR 0020).

@@ -15,7 +15,7 @@ a request           ->  /providers/<service>/v1, Flisk key     Flisk passes it o
 ## Decision
 
 1. With a Flisk key, the keyed services are reached through Flisk Inference. A saved key moves there by itself, which the owner chose.
-2. OpenRouter and OpenCode Go connect with a sign-in.
+2. OpenRouter and OpenCode Go connect with a sign-in. So does MartLLM, added on 2026-12-31.
 3. Without a Flisk key nothing changes. Ollama and the Claude signed in on this Mac stay on this Mac.
 
 ## Consequences

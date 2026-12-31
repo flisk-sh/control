@@ -26,8 +26,11 @@ public struct Provider: Sendable, Equatable {
     models: [], keyPage: "https://fireworks.ai/account/api-keys")
   public static let bedrock = Provider(id: "bedrock", title: "Amazon Bedrock", base: "https://bedrock-mantle.us-east-1.api.aws/v1",
     models: ["amazon.ergo-1.0"], keyPage: "https://console.aws.amazon.com/bedrock")
+  /// Independent sellers serve its models and may read the request, so it is only ever the person's own choice.
+  public static let martllm = Provider(id: "martllm", title: "MartLLM", base: "https://api.martllm.com/v1",
+    models: ["deepseek/deepseek-v4.1-flash-1214"], keyPage: "https://martllm.com/dashboard/keys")
   /// The ones that take OpenAI's chat format with the person's own key.
-  public static let keyed = [openai, openrouter, zen, go, fireworks, bedrock]
+  public static let keyed = [openai, openrouter, zen, go, fireworks, bedrock, martllm]
   /// What the Claude Code on this Mac can be told to use.
   public static let claudeLoginModels = ["haiku", "sonnet", "opus"]
 
@@ -36,7 +39,7 @@ public struct Provider: Sendable, Equatable {
   /// Where calls go when Flisk Inference keeps the account. Only the Flisk key is sent there.
   public var through: URL { URL(string: Accounts.origin + "/providers/" + account + "/v1")! }
   /// Services that connect with a sign-in, so there is no key to make.
-  public var signsIn: Bool { id == "openrouter" || id == "go" }
+  public var signsIn: Bool { id == "openrouter" || id == "go" || id == "martllm" }
 
   /// The name of a service a person has a key for, from its address. nil for Flisk and anything else.
   /// OpenCode's two services share a host, so the path tells them apart.

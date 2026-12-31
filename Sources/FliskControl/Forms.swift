@@ -225,8 +225,11 @@ struct AccountRow: View {
           if provider.signsIn {
             Button("Connect \(provider.title)") {
               Task {
-                if let page = await Accounts.connectPage(provider.account, flisk: KeyStore.read(.flisk)) { problem = ""; NSWorkspace.shared.open(page); changed() }
-                else { problem = "Flisk did not answer. Try again in a moment." }
+                let flisk = KeyStore.read(.flisk)
+                if let page = await Accounts.connectPage(provider.account, flisk: flisk) {
+                  problem = ""; NSWorkspace.shared.open(page)
+                  if await Accounts.finish(provider.account, flisk: flisk) { problem = "Connected."; changed() }
+                } else { problem = "Flisk did not answer. Try again in a moment." }
               }
             }.buttonStyle(PrimaryButton())
           }
@@ -260,7 +263,7 @@ struct BrainForm: View {
         case .ollama:
           note("Uses Ollama at \(Prefs.ollamaURL.absoluteString) on this Mac. If you type, your words and the control list stay on this Mac. When you talk, the sound goes to Flisk to become words.")
         default:
-          note("With a Flisk key, Flisk keeps your \(prefs.brain.provider?.title ?? "") account and passes your requests on. Without one, your key goes only to \(prefs.brain.provider?.base ?? ""). When a request needs the AI, your words and the text of the front window go there.")
+          note("With a Flisk key, Flisk keeps your \(prefs.brain.provider?.title ?? "") account and passes your requests on. Without one, your key goes only to \(prefs.brain.provider?.base ?? ""). When a request needs the AI, your words and the text of the front window go there." + (prefs.brain == .martllm ? " Independent sellers serve MartLLM and may read them." : ""))
         }
         ModelRow(kind: prefs.brain, prefs: prefs, keys: keys).id(prefs.brain)
         if prefs.brain.provider != nil {
