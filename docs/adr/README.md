@@ -25,3 +25,4 @@ For the version after 0.2.0:
 - [0018](0018-clear-the-old-permission.md) Updates clear the old Accessibility permission
 - [0019](0019-ai-accounts-through-flisk-inference.md) AI accounts are kept by Flisk Inference
 - [0020](0020-this-mac-hears-first.md) This Mac hears first
+- [0021](0021-a-merge-releases-itself.md) A merge that changes the app releases itself
