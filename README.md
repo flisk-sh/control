@@ -4,7 +4,7 @@ Press the keys once and say what you want. Flisk Control clicks and types for yo
 
 Use it two ways, or both. This repository is the Mac app, for all your apps. For websites, the same thing is built into [Flisk Browser](https://github.com/flisk-sh/browser): no second app, no extension and no Accessibility permission.
 
-It is a small menu-bar app for macOS 14 or newer. Reading the screen, speaking and acting happen on this Mac, and simple commands such as "open Notes" need no AI. To turn your voice into text, the sound goes to Flisk (see "What leaves this Mac"). The AI only gets a short text list of the controls in the front window (names and text, never a picture and never audio), and a task needs one to three calls.
+It is a small menu-bar app for macOS 14 or newer. Reading the screen, speaking and acting happen on this Mac, and simple commands such as "open Notes" need no AI. A small speech model on this Mac turns your voice into text, and Flisk does it for other languages (see "What leaves this Mac"). The AI only gets a short text list of the controls in the front window (names and text, never a picture and never audio), and a task needs one to three calls.
 
 ## Install
 
@@ -14,7 +14,7 @@ Or [download the zip](https://control.flisk.si/download/mac). Apple has not nota
 
 ## Build it
 
-You need the Command Line Tools. SwiftPM is not used.
+You need the Command Line Tools, and [Rust](https://rustup.rs) for the speech model (without it the app hears through Flisk). SwiftPM is not used.
 
     scripts/bundle.sh             # build/Flisk Control.app for this Mac
     scripts/bundle.sh --release   # Apple Silicon and Intel in one app, zipped to build/Flisk-Control-macOS.zip
@@ -56,7 +56,7 @@ Messages are sealed with the code, so the relay on control.flisk.si cannot read 
 
 ## What leaves this Mac
 
-When you talk, the sound of your words goes to Flisk, where a speech model turns it into text. Flisk does not keep the sound. Silence is not sent, and typing sends no sound. No picture of your screen is taken, unless you allow pictures in a remote session. When a request needs the AI, Flisk Control sends your words and the names and text of the controls in the front window to the AI in use: Flisk's free AI, unless you pick another. The free Flisk AI can include outside free model providers, so do not use it with private windows open. In a browser that means the page in front. The names of your other tabs, bookmarks and history stay on this Mac; you can still say "click" and a tab's name. Fields that macOS marks as password fields are never read. Fields named like a password, code or card are hidden too, and terminals, settings and password managers are read by control names only.
+When you talk, a speech model on this Mac ([tinyasr](https://github.com/dkaraush/tinyasr), [ADR 0020](docs/adr/0020-this-mac-hears-first.md)) turns it into text, and the sound stays here. While the model is still downloading, and for languages it does not have, the sound of your words goes to Flisk instead. Flisk does not keep the sound. Silence is not sent, and typing sends no sound. No picture of your screen is taken, unless you allow pictures in a remote session. When a request needs the AI, Flisk Control sends your words and the names and text of the controls in the front window to the AI in use: Flisk's free AI, unless you pick another. The free Flisk AI can include outside free model providers, so do not use it with private windows open. In a browser that means the page in front. The names of your other tabs, bookmarks and history stay on this Mac; you can still say "click" and a tab's name. Fields that macOS marks as password fields are never read. Fields named like a password, code or card are hidden too, and terminals, settings and password managers are read by control names only.
 
 Keys are saved in `~/.flisk-control/key` (Flisk) and `~/.flisk-control/claude-key` (Claude), and `~/.flisk-control/<service>-key` for the others. The folder is 0700 and the files are 0600. With a Flisk key, a key of another service moves to Flisk, which keeps it encrypted, and the file here is emptied; your requests to that service then pass through Flisk ([ADR 0019](docs/adr/0019-ai-accounts-through-flisk-inference.md)). OpenRouter and OpenCode Go also connect with one press. Without a Flisk key, a key is only sent to the provider it belongs to. Ollama needs no key. "Claude, signed in on this Mac" runs your own Claude Code with no tools and none of your settings, only to plan the steps. It never reads your sign-in, and requests count towards your plan.
 
@@ -65,7 +65,7 @@ Keys are saved in `~/.flisk-control/key` (Flisk) and `~/.flisk-control/claude-ke
 | What | Limit |
 | --- | --- |
 | Flisk free AI | 40 requests a day for each person with no key, and 400 a day for everybody. With a free key, 2,000 a day per key. All Flisk products share one daily free allowance, so it can run out sooner. |
-| Hearing | 40 minutes of sound a day for each person, and 60 minutes a day for everybody, with no key. Longer sentences are sent more than once while you talk, so count on about half. Typing has no such limit. |
+| Hearing through Flisk | 40 minutes of sound a day for each person, and 60 minutes a day for everybody, with no key. Longer sentences are sent more than once while you talk, so count on about half. Typing has no such limit. |
 | Simple commands | Never use the AI that plans. Spoken ones still need hearing. |
 | Pictures | Never taken or sent, unless you tick them for a remote session. |
 

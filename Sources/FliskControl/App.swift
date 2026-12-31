@@ -30,6 +30,7 @@ import TalkMac
 
   func applicationDidFinishLaunching(_ n: Notification) {
     Task { await Prefs.handOver() }
+    LocalVoice.prepare()
     NSApp.setActivationPolicy(.accessory)
     buildMenu()
     if !prefs.firstRunDone { openWelcome() }

@@ -208,6 +208,11 @@ func brainTests() async {
     equal(Provider.name(of: Provider.zen.through), "OpenCode Zen")
     equal(Provider.name(of: URL(string: Provider.flisk.base)!), nil)
     equal(Provider.claude.through.absoluteString, "https://inference.flisk.si/providers/anthropic/v1")
+    // The speech model: the Mac's own language when there is a pack for it (ADR 0020).
+    equal(VoicePack.usual(["sl-SI", "en-US"]), "sl")
+    equal(VoicePack.usual(["ja-JP"]), "")
+    equal(VoicePack.pack("uk"), "en-ru-uk.tzf.gz")
+    equal(samples(wav([0, 16384, -32768])), [0, 0.5, -1])
   }
 
   await test("size: a typical screen stays near 1,500 input tokens") {
