@@ -225,8 +225,11 @@ struct AccountRow: View {
           if provider.signsIn {
             Button("Connect \(provider.title)") {
               Task {
-                if let page = await Accounts.connectPage(provider.account, flisk: KeyStore.read(.flisk)) { problem = ""; NSWorkspace.shared.open(page); changed() }
-                else { problem = "Flisk did not answer. Try again in a moment." }
+                let flisk = KeyStore.read(.flisk)
+                if let page = await Accounts.connectPage(provider.account, flisk: flisk) {
+                  problem = ""; NSWorkspace.shared.open(page)
+                  if await Accounts.finish(provider.account, flisk: flisk) { problem = "Connected."; changed() }
+                } else { problem = "Flisk did not answer. Try again in a moment." }
               }
             }.buttonStyle(PrimaryButton())
           }
