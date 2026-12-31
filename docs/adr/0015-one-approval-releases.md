@@ -1,6 +1,6 @@
 # 0015. A release is one approval by the owner
 
-Status: accepted by the owner, 2026-12-25
+Status: replaced by [0021](0021-a-merge-releases-itself.md). Was accepted by the owner, 2026-12-25
 
 ## Context
 
