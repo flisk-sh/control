@@ -353,6 +353,22 @@ struct FirstRunView: View {
 
 // MARK: Settings
 
+/// Which language this Mac hears by itself (ADR 0020).
+struct VoiceRow: View {
+  @State private var language = LocalVoice.language
+  var body: some View {
+    VStack(alignment: .leading, spacing: 6) {
+      Picker("I speak", selection: $language) {
+        Text("Any language, through Flisk").tag("")
+        ForEach(VoicePack.languages, id: \.self) { Text(Locale.current.localizedString(forLanguageCode: $0) ?? $0).tag($0) }
+      }.pickerStyle(.menu).font(Theme.body(13)).foregroundColor(Theme.ink)
+      Text("A language in this list is heard on this Mac, after a download of about 35 MB that starts by itself. Until it is here, Flisk hears.")
+        .font(Theme.body(12)).foregroundColor(Theme.muted).fixedSize(horizontal: false, vertical: true)
+    }
+    .onChange(of: language) { _, l in LocalVoice.language = l; LocalVoice.prepare() }
+  }
+}
+
 struct SettingsView: View {
   @ObservedObject var prefs: Prefs
   /// The same as the menu item, for a Mac whose menu bar is full or hides the icon.
@@ -365,6 +381,7 @@ struct SettingsView: View {
         section("Remote control") { Button("Let someone control this Mac...", action: share).buttonStyle(PrimaryButton()) }
         section("AI") { BrainForm(prefs: prefs) }
         section("Talking") {
+          VoiceRow()
           Toggle("Speak answers", isOn: $prefs.speak).toggleStyle(.switch).foregroundColor(Theme.ink)
           Toggle("Dry run", isOn: $prefs.dryRun).toggleStyle(.switch).foregroundColor(Theme.ink)
           Text(Words.dryRun).font(Theme.body(12)).foregroundColor(Theme.muted).fixedSize(horizontal: false, vertical: true)

@@ -39,7 +39,7 @@ public final class Listener {
   public func start(onPartial: @escaping @MainActor (String) -> Void, onTurn: @escaping @MainActor (String) -> Void, onDeaf: @escaping @MainActor (Deaf) -> Void) throws {
     cancel()                                    // a second start() begins again cleanly
     guard AVCaptureDevice.authorizationStatus(for: .audio) == .authorized else { throw TalkError("The microphone is off. Turn it on in System Settings > Privacy & Security > Microphone.") }
-    let h = Hearer(ask: fliskWords(), onPartial: onPartial,
+    let h = Hearer(ask: LocalVoice.words(), onPartial: onPartial,
                           onTurn: { [weak self] t in self?.cancel(); onTurn(t) }, onDeaf: { [weak self] d in self?.cancel(); onDeaf(d) })
     let feeder = Feeder { [weak h] s in DispatchQueue.main.async { MainActor.assumeIsolated { h?.take(s) } } }
     let engine = AVAudioEngine()
