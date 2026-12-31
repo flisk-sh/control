@@ -17,7 +17,7 @@ public struct Provider: Sendable, Equatable {
   public static let openai = Provider(id: "openai", title: "OpenAI", base: "https://api.openai.com/v1",
     models: ["gpt-6-luna", "gpt-6.1-terra", "gpt-6.2-sol", "gpt-6.2-astra", "gpt-6-astra"], keyPage: "https://platform.openai.com/api-keys")
   public static let openrouter = Provider(id: "openrouter", title: "OpenRouter", base: "https://openrouter.ai/api/v1",
-    models: [], keyPage: "https://openrouter.ai/keys")
+    models: ["openrouter/free"], keyPage: "https://openrouter.ai/keys")
   public static let zen = Provider(id: "zen", title: "OpenCode Zen", base: "https://opencode.ai/inference/openai/v1",
     models: ["deepseek-v4.1-flash"], keyPage: "https://opencode.ai/auth")
   public static let go = Provider(id: "go", title: "OpenCode Go", base: "https://opencode.ai/zen/go/v1",
@@ -31,10 +31,18 @@ public struct Provider: Sendable, Equatable {
   /// What the Claude Code on this Mac can be told to use.
   public static let claudeLoginModels = ["haiku", "sonnet", "opus"]
 
+  /// Flisk Inference's name for this service, when it can keep the person's account there (ADR 0019).
+  public var account: String { ["claude": "anthropic", "zen": "opencode", "go": "opencode-go"][id] ?? id }
+  /// Where calls go when Flisk Inference keeps the account. Only the Flisk key is sent there.
+  public var through: URL { URL(string: Accounts.origin + "/providers/" + account + "/v1")! }
+  /// Services that connect with a sign-in, so there is no key to make.
+  public var signsIn: Bool { id == "openrouter" || id == "go" }
+
   /// The name of a service a person has a key for, from its address. nil for Flisk and anything else.
   /// OpenCode's two services share a host, so the path tells them apart.
   public static func name(of url: URL) -> String? {
     ([claude] + keyed).first { p in
+      if url.host == "inference.flisk.si" { return url.path.hasPrefix(p.through.path + "/") || url.path == p.through.path }
       guard let base = URL(string: p.base), base.host == url.host else { return false }
       return p == claude || url.path.hasPrefix(base.path)
     }?.title

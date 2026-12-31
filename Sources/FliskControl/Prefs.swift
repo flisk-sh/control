@@ -98,6 +98,17 @@ enum KeyStore {
   }
   func setModel(_ value: String, for kind: BrainKind) { d.set(value, forKey: "model.\(kind.rawValue)"); objectWillChange.send() }
 
+  /// Keys saved here move to Flisk when there is a Flisk key (ADR 0019). A key leaves this Mac's disk only when Flisk took it.
+  static func handOver() async {
+    let flisk = KeyStore.read(.flisk)
+    if flisk.isEmpty { return }
+    for kind in BrainKind.allCases where kind != .flisk {
+      let own = KeyStore.read(kind)
+      guard let p = kind.provider, !own.isEmpty else { continue }
+      if await Accounts.save(p.account, key: own, flisk: flisk), KeyStore.read(kind) == own { KeyStore.clear(kind) }
+    }
+  }
+
   /// Reads only the key of the chosen brain. Failure text is plain and says what to do.
   func config() -> Result<BrainConfig, TalkError> {
     let model = model(brain)
@@ -111,6 +122,8 @@ enum KeyStore {
       // Only the agent model takes Anthropic Messages; the others are chosen over chat completions.
       return .success(BrainConfig(baseURL: agent ? BrainConfig.fliskBaseURL : URL(string: Provider.flisk.base)!, model: model, key: key, chat: !agent))
     case .claudeLogin: return .success(.claudeLogin(model: model))
+    case .claude where !KeyStore.has(.claude) && KeyStore.has(.flisk):
+      return .success(BrainConfig(baseURL: Provider.claude.through, model: model, key: KeyStore.read(.flisk), chat: true))
     case .claude:
       let key = KeyStore.read(.claude)
       if key.isEmpty { return .failure(TalkError("Add your Claude key in Settings to use Claude. Simple commands still work.")) }
@@ -122,8 +135,10 @@ enum KeyStore {
     default:
       let key = KeyStore.read(brain)
       guard let p = brain.provider, let base = URL(string: p.base) else { return .failure(TalkError("Pick an AI in Settings.")) }
-      if key.isEmpty { return .failure(TalkError("Add your \(p.title) key in Settings. Simple commands still work.")) }
       if model.isEmpty { return .failure(TalkError("Pick the \(p.title) model in Settings. Simple commands still work.")) }
+      let flisk = KeyStore.read(.flisk)
+      if key.isEmpty && !flisk.isEmpty { return .success(BrainConfig(baseURL: p.through, model: model, key: flisk, chat: true)) }
+      if key.isEmpty { return .failure(TalkError("Add your \(p.title) key in Settings. Simple commands still work.")) }
       return .success(BrainConfig(baseURL: base, model: model, key: key, chat: true))
     }
   }

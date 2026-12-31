@@ -29,6 +29,7 @@ import TalkMac
   private var heard = ""              // what was said so far in this request
 
   func applicationDidFinishLaunching(_ n: Notification) {
+    Task { await Prefs.handOver() }
     NSApp.setActivationPolicy(.accessory)
     buildMenu()
     if !prefs.firstRunDone { openWelcome() }

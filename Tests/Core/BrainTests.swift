@@ -203,6 +203,11 @@ func brainTests() async {
     equal(Provider.modelIDs(in: Data(#"{"data":[{"id":"b"},{"id":"a"},{"id":"text-embedding-3"},{"id":"whisper-1"}]}"#.utf8)), ["a", "b"])
     equal(Provider.modelIDs(in: Data(#"{"models":[{"name":"qwen3:8b"}]}"#.utf8)), ["qwen3:8b"])
     equal(Provider.modelIDs(in: Data("nope".utf8)), [])
+    // Calls that Flisk passes on are still named after the service (ADR 0019).
+    equal(Provider.name(of: Provider.go.through), "OpenCode Go")
+    equal(Provider.name(of: Provider.zen.through), "OpenCode Zen")
+    equal(Provider.name(of: URL(string: Provider.flisk.base)!), nil)
+    equal(Provider.claude.through.absoluteString, "https://inference.flisk.si/providers/anthropic/v1")
   }
 
   await test("size: a typical screen stays near 1,500 input tokens") {

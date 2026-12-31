@@ -179,13 +179,13 @@ public struct MessagesBrain: Brain {
     let url = try endpoint()
     let asked = userMessage(request: request, screen: screen, history: history, before: before)
     // Flisk's own models and local ones get the short rules. The big ones get the fuller rules.
-    let small = url.host == "inference.flisk.si" || url.scheme == "http"
+    let small = (url.host == "inference.flisk.si" && Provider.name(of: url) == nil) || url.scheme == "http"
     let system = small ? systemPrompt : claudePrompt
     var body: [String: Any]
     if config.chat {
       // No temperature: several reasoning models refuse it. Room for their thinking before the answer.
       body = ["model": config.model, "messages": [["role": "system", "content": system], ["role": "user", "content": asked]]]
-      body[url.host == "api.openai.com" ? "max_completion_tokens" : "max_tokens"] = 4000
+      body[Provider.name(of: url) == Provider.openai.title ? "max_completion_tokens" : "max_tokens"] = 4000
     } else {
       body = ["model": config.model, "max_tokens": 1500, "temperature": 0, "system": system, "messages": [["role": "user", "content": asked]]]
       if url.host == "api.anthropic.com" { body["temperature"] = nil }   // newer Claude models refuse it
@@ -201,7 +201,7 @@ public struct MessagesBrain: Brain {
       if !config.key.isEmpty { req.setValue(config.key, forHTTPHeaderField: "x-api-key") }
     }
 
-    if url.host == "opencode.ai" {   // OpenCode Go refuses a request with no session, and asks each app to name itself
+    if url.host == "opencode.ai" || url.path.hasPrefix(Provider.go.through.path + "/") {   // OpenCode Go refuses a request with no session, and asks each app to name itself
       req.setValue(openCodeSession, forHTTPHeaderField: "x-opencode-session")
       req.setValue("flisk-control/1.0", forHTTPHeaderField: "user-agent")
     }
@@ -267,6 +267,7 @@ public struct MessagesBrain: Brain {
     }
     switch status {
     case 401, 403:
+      if let name = service, config.baseURL.host == "inference.flisk.si" { return TalkError("\(name) is not connected. Open Settings and connect it, or paste its key.") }
       if let name = service { return TalkError("\(name) did not accept the key. Put a new one in under Settings.") }
       return TalkError("Flisk did not accept the key. Remove it in Settings, or get a free one at https://inference.flisk.si.")
     case 429:
