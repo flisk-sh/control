@@ -127,6 +127,7 @@ struct KeyRow: View {
           guard !t.isEmpty else { return }
           do { try KeyStore.write(kind, t); problem = "" } catch { problem = error.localizedDescription }
           saved = KeyStore.has(kind); changed()
+          if kind != .flisk && saved { Task { try? await Task.sleep(nanoseconds: 1_500_000_000); await Prefs.handOver(); saved = KeyStore.has(kind); changed() } }
         }.frame(height: 24)
         if saved { Button("Remove") { KeyStore.clear(kind); saved = false; changed() }.buttonStyle(SecondaryButton()) }
       }
@@ -174,8 +175,11 @@ struct ModelRow: View {
     try? await Task.sleep(nanoseconds: 800_000_000)   // not for every letter of a key being typed
     if Task.isCancelled || kind == .flisk { return }   // Flisk's own list also names models that cannot plan
     if kind == .ollama { found = await Provider.list(Prefs.ollamaURL.appendingPathComponent("api/tags"), key: ""); return }
-    let key = KeyStore.read(kind)
-    guard let p = kind.provider, !key.isEmpty || kind == .openrouter, let url = URL(string: p.base + "/models") else { return }
+    guard let p = kind.provider else { return }
+    var key = KeyStore.read(kind)
+    var address = p.base
+    if key.isEmpty && KeyStore.has(.flisk) { key = KeyStore.read(.flisk); address = p.through.absoluteString }
+    guard !key.isEmpty || kind == .openrouter, let url = URL(string: address + "/models") else { return }
     found = await Provider.list(url, key: key)
   }
 }
@@ -207,6 +211,38 @@ struct ClaudeLoginNote: View {
   }
 }
 
+/// Connect or disconnect the account that Flisk keeps (ADR 0019).
+struct AccountRow: View {
+  let provider: Provider
+  var changed: () -> Void
+  @State private var problem = ""
+  var body: some View {
+    VStack(alignment: .leading, spacing: 6) {
+      if !KeyStore.has(.flisk) {
+        Text("Add your free Flisk key under Flisk free AI, and Flisk keeps this account for you.").font(Theme.body(12)).foregroundColor(Theme.muted)
+      } else {
+        HStack(spacing: 8) {
+          if provider.signsIn {
+            Button("Connect \(provider.title)") {
+              Task {
+                if let page = await Accounts.connectPage(provider.account, flisk: KeyStore.read(.flisk)) { problem = ""; NSWorkspace.shared.open(page); changed() }
+                else { problem = "Flisk did not answer. Try again in a moment." }
+              }
+            }.buttonStyle(PrimaryButton())
+          }
+          Button("Disconnect") {
+            Task {
+              problem = await Accounts.remove(provider.account, flisk: KeyStore.read(.flisk)) ? "Disconnected." : "Flisk did not answer. Try again in a moment."
+              changed()
+            }
+          }.buttonStyle(SecondaryButton())
+        }
+      }
+      if !problem.isEmpty { Text(problem).font(Theme.body(12)).foregroundColor(Theme.warn) }
+    }
+  }
+}
+
 struct BrainForm: View {
   @ObservedObject var prefs: Prefs
   @State private var keys = 0
@@ -220,11 +256,11 @@ struct BrainForm: View {
         case .flisk:
           note("Free and ready, no key needed. A free key gives you more requests a day and the other Flisk models. Simple commands such as opening an app never use it.")
         case .claudeLogin: ClaudeLoginNote()
-        case .claude: note("Uses \(Prefs.claudeURL.absoluteString). Your key goes only there.")
+        case .claude: note("With a Flisk key, Flisk keeps your Claude key and passes your requests on. Without one, your key goes only to \(Prefs.claudeURL.absoluteString).")
         case .ollama:
           note("Uses Ollama at \(Prefs.ollamaURL.absoluteString) on this Mac. If you type, your words and the control list stay on this Mac. When you talk, the sound goes to Flisk to become words.")
         default:
-          note("Uses \(prefs.brain.provider?.base ?? "") with your key, which goes only there. When a request needs the AI, your words and the text of the front window go to \(prefs.brain.provider?.title ?? "it").")
+          note("With a Flisk key, Flisk keeps your \(prefs.brain.provider?.title ?? "") account and passes your requests on. Without one, your key goes only to \(prefs.brain.provider?.base ?? ""). When a request needs the AI, your words and the text of the front window go there.")
         }
         ModelRow(kind: prefs.brain, prefs: prefs, keys: keys).id(prefs.brain)
         if prefs.brain.provider != nil {
@@ -234,6 +270,7 @@ struct BrainForm: View {
             keys += 1
           }.id(prefs.brain)
         }
+        if prefs.brain != .flisk, let p = prefs.brain.provider { AccountRow(provider: p) { keys += 1 }.id(prefs.brain) }
       }
     }
   }
