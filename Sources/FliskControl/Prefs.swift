@@ -3,7 +3,7 @@ import Foundation
 import TalkCore
 
 enum BrainKind: String, CaseIterable {
-  case flisk, claudeLogin, claude, openai, openrouter, zen, go, fireworks, bedrock, ollama
+  case flisk, claudeLogin, claude, openai, openrouter, zen, go, fireworks, bedrock, martllm, ollama
   /// The service behind it, or nil for the two that are programs on this Mac.
   var provider: Provider? {
     switch self {
