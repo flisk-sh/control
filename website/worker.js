@@ -2,7 +2,7 @@
 // /download/* follows the latest GitHub release, and /remote/* is the relay for remote sessions (docs/adr/0003).
 import { DurableObject } from 'cloudflare:workers';
 
-const ZIP = 'https://github.com/flisk-sh/control/releases/latest/download/Flisk-Control-macOS.zip';
+const DMG = 'https://github.com/flisk-sh/control/releases/latest/download/Flisk-Control-macOS.dmg';
 const MAX_BYTES = 6 * 1024 * 1024;     // one request, for example a file; the Mac's answers have the same limit
 const WAIT_MS = 90_000;                // longer than the 60 seconds the person has to press Allow
 const ROOM_MS = 9 * 3600_000;          // longer than the longest session (8 hours); then the room closes itself
@@ -10,7 +10,7 @@ const ROOM_MS = 9 * 3600_000;          // longer than the longest session (8 hou
 export default {
   async fetch(request, env) {
     const path = new URL(request.url).pathname;
-    if (path === '/download/mac') return Response.redirect(ZIP, 302);
+    if (path === '/download/mac') return Response.redirect(DMG, 302);
     const m = path.match(/^\/remote\/v1\/([0-9a-f]{32})\/(host|ask)$/);
     if (m) {
       const ip = request.headers.get('cf-connecting-ip') ?? 'none';
