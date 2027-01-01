@@ -2,7 +2,7 @@
 
 [![Mac](https://img.shields.io/badge/Mac-Download-555555?style=for-the-badge&logo=apple&logoColor=white)](https://control.flisk.si/download/mac)
 
-On a Mac, paste this into Terminal to install with no Apple warning: `curl -fsSL https://control.flisk.si/install.sh | sh`
+On a Mac, open the download and drag the app onto Applications. The first time, the Mac says it cannot check the app: press **Done**, open System Settings, Privacy & Security, scroll down and press **Open Anyway**. To skip all of that, paste this into Terminal. It installs the app and opens it: `curl -fsSL https://control.flisk.si/install.sh | sh`
 
 Press the keys once and say what you want. Flisk Control clicks and types for you in the front app.
 
