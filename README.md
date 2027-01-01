@@ -14,9 +14,22 @@ It is a small menu-bar app for macOS 14 or newer. Reading the screen, speaking a
 
 | Platform | Download | Notes |
 |---|---|---|
-| macOS | [.dmg](https://github.com/flisk-sh/control/releases/latest/download/Flisk-Control-macOS.dmg) | Open it and drag Flisk Control into Applications. Or, with no warning: `brew tap flisk-sh/control https://github.com/flisk-sh/control && brew trust flisk-sh/control && brew install --cask flisk-control` or `curl -fsSL https://control.flisk.si/install.sh \| sh` |
+| macOS | [.dmg](https://github.com/flisk-sh/control/releases/latest/download/Flisk-Control-macOS.dmg) | Drag Flisk Control into Applications, then follow First run on a Mac below. Or, with no warning: `brew tap flisk-sh/control https://github.com/flisk-sh/control && brew trust flisk-sh/control && brew install --cask flisk-control` or `curl -fsSL https://control.flisk.si/install.sh \| sh` |
 
-**First run on a Mac:** the app is not signed by Apple, because we pay no fee, so the Mac stops it once. Press **Done**, open System Settings, Privacy & Security, scroll down, press **Open Anyway**. The brew command above skips this.
+**First run on a Mac.** The app is not signed by Apple, because we pay no fee, so the Mac stops it the first time. You do this once:
+
+1. Open the `.dmg` and drag **Flisk Control** into **Applications**.
+2. Open Flisk Control from Applications. The Mac says it could not verify the app. Press **Done**, not Move to Bin.
+3. Open the Apple menu, **System Settings**, **Privacy & Security**, and scroll down. Press **Open Anyway** next to Flisk Control.
+4. When the warning comes back, press **Open Anyway** again, and use your password or Touch ID if asked. It then lives in the menu bar at the top of the screen.
+
+No **Open Anyway** button? Open the app once more, then look again. Or skip all of this with one line in Terminal after step 1:
+
+```sh
+xattr -dr com.apple.quarantine "/Applications/Flisk Control.app" && open "/Applications/Flisk Control.app"
+```
+
+The Homebrew command in the table shows no warning at all.
 
 Only download Flisk Control from this page or GitHub Releases.
 
@@ -24,7 +37,7 @@ Only download Flisk Control from this page or GitHub Releases.
 
     curl -fsSL https://control.flisk.si/install.sh | sh
 
-Or [download the zip](https://control.flisk.si/download/mac). Apple has not notarized the app, so a zip from a browser has to be allowed once: open the app, then System Settings, Privacy & Security, Open Anyway.
+Or [download the app](https://control.flisk.si/download/mac) and follow First run on a Mac above.
 
 ## Build it
 
@@ -87,7 +100,7 @@ Keys are saved in `~/.flisk-control/key` (Flisk) and `~/.flisk-control/claude-ke
 
 - It works from names, not screenshots, so it cannot use pictures, or apps that hide their controls from Accessibility.
 - The app is for macOS only. For a Linux computer with no monitor there is an early command-line version: [scripts/linux](scripts/linux/README.md).
-- Not signed by Apple. The first open needs a step: open the app, then System Settings, Privacy and Security, Open Anyway.
+- Not signed by Apple. The first open needs the steps under First run on a Mac.
 - Hearing needs the internet. Words take about one to three seconds after you stop talking, sometimes more.
 - It does not ask before following a link or switching a tab or checkbox, unless the name sounds risky or is not the name you said.
 - "I see no change on the screen" can also follow a click that worked but shows nothing, such as Copy.
