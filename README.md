@@ -2,13 +2,23 @@
 
 [![Mac](https://img.shields.io/badge/Mac-Download-555555?style=for-the-badge&logo=apple&logoColor=white)](https://control.flisk.si/download/mac)
 
-On a Mac, open the download and drag the app onto Applications. The first time, the Mac says it cannot check the app: press **Done**, open System Settings, Privacy & Security, scroll down and press **Open Anyway**. To skip all of that, paste this into Terminal. It installs the app and opens it: `curl -fsSL https://control.flisk.si/install.sh | sh`
+**[⬇ Get the app](#get-the-app)**
 
 Press the keys once and say what you want. Flisk Control clicks and types for you in the front app.
 
 Use it two ways, or both. This repository is the Mac app, for all your apps. For websites, the same thing is built into [Flisk Browser](https://github.com/flisk-sh/browser): no second app, no extension and no Accessibility permission.
 
 It is a small menu-bar app for macOS 14 or newer. Reading the screen, speaking and acting happen on this Mac, and simple commands such as "open Notes" need no AI. A small speech model on this Mac turns your voice into text, and Flisk does it for other languages (see "What leaves this Mac"). The AI only gets a short text list of the controls in the front window (names and text, never a picture and never audio), and a task needs one to three calls.
+
+## Get the app
+
+| Platform | Download | Notes |
+|---|---|---|
+| macOS | [.dmg](https://github.com/flisk-sh/control/releases/latest/download/Flisk-Control-macOS.dmg) | Open it and drag Flisk Control into Applications. Or, with no warning: `brew tap flisk-sh/control https://github.com/flisk-sh/control && brew trust flisk-sh/control && brew install --cask flisk-control` or `curl -fsSL https://control.flisk.si/install.sh \| sh` |
+
+**First run on a Mac:** the app is not signed by Apple, because we pay no fee, so the Mac stops it once. Press **Done**, open System Settings, Privacy & Security, scroll down, press **Open Anyway**. The brew command above skips this.
+
+Only download Flisk Control from this page or GitHub Releases.
 
 ## Install
 
