@@ -1,6 +1,6 @@
 # Flisk Control
 
-[![Mac](https://img.shields.io/badge/Mac-Download-555555?style=for-the-badge&logo=apple&logoColor=white)](https://control.flisk.si/download/mac)
+[![Mac](https://img.shields.io/badge/Mac-Download-555555?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/flisk-sh/control/releases/latest/download/Flisk-Control-macOS.dmg)
 
 **[⬇ Get the app](#get-the-app)**
 
