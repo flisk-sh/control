@@ -1,5 +1,7 @@
 # Flisk Control
 
+[![Mac](https://img.shields.io/badge/Mac-Download-555555?style=for-the-badge&logo=apple&logoColor=white)](https://control.flisk.si/download/mac)
+
 Press the keys once and say what you want. Flisk Control clicks and types for you in the front app.
 
 Use it two ways, or both. This repository is the Mac app, for all your apps. For websites, the same thing is built into [Flisk Browser](https://github.com/flisk-sh/browser): no second app, no extension and no Accessibility permission.
